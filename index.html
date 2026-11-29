@@ -2275,8 +2275,9 @@ void main(){ vec4 a = viewMatrix * vec4(iA.xyz, 1.0), b = viewMatrix * vec4(iB.x
 }
 
 class DecalBatch {
-  constructor(cap) {
-    this.cap = cap; this.G = 4; this.next = 0; this.slots = [];
+  // keep: the decals never fade (blood that stays until the battlefield crumbles)
+  constructor(cap, keep) {
+    this.cap = cap; this.keep = !!keep; this.G = 4; this.next = 0; this.slots = [];
     const vps = (this.G + 1) * (this.G + 1), g = new THREE.BufferGeometry();
     this.pos = new THREE.BufferAttribute(new Float32Array(cap * vps * 3), 3); this.uv = new THREE.BufferAttribute(new Float32Array(cap * vps * 2), 2); this.col = new THREE.BufferAttribute(new Float32Array(cap * vps * 4), 4);
     this.pos.setUsage(THREE.DynamicDrawUsage); this.col.setUsage(THREE.DynamicDrawUsage);
@@ -2305,7 +2306,10 @@ void main(){ float r = length(vUv); float sd = floor(vCol.a) ; float al = fract(
       const o = (s * this.vps + j * (this.G + 1) + i) * 3, lx = (i / this.G * 2 - 1) * size, lz = (j / this.G * 2 - 1) * size, wx = x + lx * cs - lz * sn, wz = z + lx * sn + lz * cs;
       P[o] = wx; P[o + 1] = heightAt(wx, wz) + .05; P[o + 2] = wz;
     }
-    this.pos.needsUpdate = true;
+    if (!this.keep) { this.pos.needsUpdate = true; return; }
+    const C = this.col.array, v0 = s * this.vps;
+    for (let v = 0; v < this.vps; v++) { const o = (v0 + v) * 4; C[o] = r; C[o + 1] = g; C[o + 2] = b; C[o + 3] = sl.seed + Math.min(.97, alpha); }
+    this.pos.addUpdateRange(v0 * 3, this.vps * 3); this.col.addUpdateRange(v0 * 4, this.vps * 4); this.pos.needsUpdate = this.col.needsUpdate = true;
   }
   update(dt) {
     const C = this.col.array;
@@ -2316,7 +2320,10 @@ void main(){ float r = length(vUv); float sd = floor(vCol.a) ; float al = fract(
     }
     this.col.needsUpdate = true;
   }
-  clear() { for (const sl of this.slots) sl.life = 0; }
+  clear() {
+    for (const sl of this.slots) sl.life = 0;
+    if (this.keep) { const C = this.col.array; for (let i = 3; i < C.length; i += 4) C[i] = 0; this.col.clearUpdateRanges(); this.col.needsUpdate = true; this.next = 0; }
+  }
 }
 
 const FX = {
@@ -2324,8 +2331,8 @@ const FX = {
   parts: [], smokes: [], flames: [], timed: [], bolts: [], shake: 0, shakeK: 1, shakeX: 0, shakeY: 0, groundAt: () => 0,
 };
 function initFX() {
-  FX.add = new SpriteBatch(2600, false); FX.alpha = new SpriteBatch(700, true); FX.segs = new SegBatch(600); FX.decals = new DecalBatch(40);
-  R.scene.add(FX.add.mesh, FX.alpha.mesh, FX.segs.mesh, FX.decals.mesh);
+  FX.add = new SpriteBatch(2600, false); FX.alpha = new SpriteBatch(700, true); FX.segs = new SegBatch(600); FX.decals = new DecalBatch(40); FX.blood = new DecalBatch(2500, true); FX.blood.mesh.renderOrder = .5;
+  R.scene.add(FX.add.mesh, FX.alpha.mesh, FX.segs.mesh, FX.decals.mesh, FX.blood.mesh);
 }
 function fxPart(x, y, z, vx, vy, vz, life, size, r, g, b, o) {
   if (FX.parts.length > 1700) return;
@@ -2434,7 +2441,7 @@ function updateFX(dt, t) {
   const sh = FX.shake * FX.shake * FX.shakeK; FX.shakeX = n1(t * 31, 7) * sh * .22; FX.shakeY = n1(t * 37, 9) * sh * .22;
 }
 function endFX() { FX.add.end(); FX.alpha.end(); FX.segs.end(); }
-function clearFX() { FX.parts.length = 0; FX.smokes.length = 0; FX.timed.length = 0; FX.bolts.length = 0; FX.decals.clear(); }
+function clearFX() { FX.parts.length = 0; FX.smokes.length = 0; FX.timed.length = 0; FX.bolts.length = 0; FX.decals.clear(); FX.blood.clear(); }
 
 
 const WX = { mesh: null, u: null, fade: 1 };
@@ -2952,7 +2959,7 @@ const TOWER = {
   spire: { name: 'Storm spire', short: 'Spire', icon: 'spire', cost: [110, 120, 180], range: [5.5, 6.0, 6.5], dmg: [17, 25, 35], jumps: [3, 4, 6], rate: [2.3, 2.1, 1.9], slow: [.36, .42, .48], slowT: [1.3, 1.5, 1.7], air: true, ground: true, light: [16, 20, 26], desc: ['Chain lightning that slows.', 'Can hit flyers.'] },
   guard: { name: 'Guard post', short: 'Guards', icon: 'guard', cost: [80, 90, 150], range: [3.4, 3.7, 4.0], n: [2, 3, 3], hp: [62, 90, 135], dmg: [7, 10, 15], rate: [7, 6, 5], air: false, ground: true, light: [55, 70, 90], desc: ['Footmen who block', 'and duel on the road.'] },
   flamer: { name: 'Flame tower', short: 'Flamer', icon: 'flamer', cost: [100, 115, 175], range: [3.7, 4.0, 4.4], dmg: [16, 24, 34], cone: [.5, .55, .62], burn: [6, 9, 13], burnT: [2.5, 3, 3.5], burst: [1.6, 1.8, 2.1], rate: [.9, .8, .7], air: false, ground: true, light: [60, 75, 95], desc: ['Short-range fire that burns.', 'Ground targets only.'] },
-  mace: { name: 'Mace tower', short: 'Mace', icon: 'mace', cost: [200, 125, 185], range: [2.6, 3.7, 4], dmg: [91, 125, 180], splash: [1.1, 1.25, 1.4], rate: [2.6, 2.4, 2.2], stun: [.5, .6, .7], air: false, ground: true, light: [55, 70, 90], desc: ['A spiked mace that smashes', 'and stuns. No flyers.'] },
+  mace: { name: 'Mace tower', short: 'Mace', icon: 'mace', cost: [120, 125, 185], range: [2.6, 3.7, 4], dmg: [91, 125, 180], splash: [1.1, 1.25, 1.4], rate: [2.6, 2.4, 2.2], stun: [.5, .6, .7], air: false, ground: true, light: [55, 70, 90], desc: ['A spiked mace that smashes', 'and stuns. No flyers.'] },
   acid: { name: 'Acid tower', short: 'Acid', icon: 'acid', cost: [95, 110, 165], range: [4.8, 7.6, 8.2], dmg: [4, 6, 8], acid: [4, 6, 8.5], acidT: [4.4, 4.5, 5], slow: [.26, .2, .25], pool: [1.05, 1.15, 1.3], poolT: [3, 3.5, 4], rate: [1.6, 1.5, 1.4], air: false, ground: true, light: [45, 55, 70], desc: ['Long-range acid that sticks,', 'eats and slows. No flyers.'] },
 };
 const TOWER_KINDS = ['archer', 'bombard', 'spire', 'guard', 'flamer', 'mace', 'acid'];
@@ -3723,6 +3730,10 @@ function spawnMonster(type, o = {}) {
   if (m.vis) UI.sawMonster(type);
   G.mons.push(m); return m;
 }
+// Blood that stays on the battlefield until it crumbles, coloured by how the monster dies.
+const GORE = { flesh: [.2, .01, .01], fur: [.2, .01, .01], bat: [.17, .01, .02], bug: [.1, .12, .02], goo: [.05, .2, .04], bones: [.08, .03, .02] };
+function bleed(x, z, size, death) { const c = GORE[death]; if (c) FX.blood.add(G.B.heightAt, x, z, size, c[0], c[1], c[2], .9); }
+function spray(m, n) { const c = GORE[m.def.death]; if (!c || c === GORE.bones) return; for (let i = 0; i < n; i++) fxSmoke(m.x, m.y + m.hitH, m.z, rr(-1.6, 1.6), rr(.4, 1.8), rr(-1.6, 1.6), rr(.25, .5), rr(.08, .16), .4, c[0] * 2, c[1] * 2, c[2] * 2, .8, { drag: 3 }); }
 function removeMonster(m) { m.dead = true; m.alive = false; if (m.flame) { removeFlame(m.flame); m.flame = null; } if (m.foe) { m.foe = null; } }
 
 function slowMonster(m, f, t) { if (m.def.boss) { f *= .4; t *= .6; } if (m.def.slowRes) f *= 1 - m.def.slowRes; m.slowF = Math.max(m.slowF, f); m.slowT = Math.max(m.slowT, t); }
@@ -3737,7 +3748,8 @@ function hitMonster(m, dmg, kind, dx, dz, tower) {
   if (m.eth) { if (kind === 'arrow' || kind === 'sword') { if (rnd() < .5) fxTimed(0, m.x + rr(-.2, .2), m.y + m.hitH + rr(-.2, .3), m.z + rr(-.2, .2), .5, .5, .5, .9, 1.8, .7, .18); return false; } dmg *= .5; }
   if (kind === 'arrow' && m.def.armor) { dmg *= m.def.armor; if (rnd() < .6) { fxSparks(m.x, m.y + m.hitH, m.z, 3, 3, 2.4, 2.2, 1.6, { size: .05 }); } }
   if (kind === 'fire') dmg *= Math.max(0, 1 - (m.def.fireRes || 0)) * (1 - (G.B.bio.fireRes || 0));
-  m.hp -= dmg; m.flash = 1; m.flinch = m.def.boss ? Math.max(m.flinch, .25) : 1; m.hitAt = G.t;
+  m.hp -= dmg; m.flash = 1;
+  if (kind !== 'fire' && kind !== 'acid' && dmg >= 6 && rnd() < .3) { const a = rnd() * TAU, q = m.rad * rr(.5, 1.6); bleed(m.x + Math.cos(a) * q, m.z + Math.sin(a) * q, rr(.1, .2) * (1 + dmg / 60), m.def.death); spray(m, 2); } m.flinch = m.def.boss ? Math.max(m.flinch, .25) : 1; m.hitAt = G.t;
   const kb = (kind === 'blast' ? 2.6 : kind === 'smash' ? 2.4 : kind === 'sword' ? 1.3 : kind === 'arrow' ? .7 : .2) / Math.sqrt(m.mass);
   if (!m.fly && (dx || dz)) { const p = pathAt(G.B, m.s, _ap); m.ks += (dx * p.tx + dz * p.tz) * kb; m.kl += (-dx * p.tz + dz * p.tx) * kb; }
   if (tower) { tower.dealt += dmg; tower.recent += dmg; }
@@ -3784,6 +3796,7 @@ function killMonster(m, kind, dx, dz, tower) {
   if (def.split && G.mons.length < 90) { const [ty, n] = def.split; for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) * 2 - 1 : 0; spawnMonster(ty, { s: Math.max(.5, m.s - .15 - .1 * Math.abs(u)), lat: clamp(m.lat + u * .34, -.95, .95), hpMul: m.maxHp / def.hp, pop: 1 }).kl = u * 2.2; } }
   if (m.torch && m.flame) fxEmbers(m.flame.x, m.flame.y, m.flame.z, 8, .15);
   dropCoins(m.x, m.y + m.hitH * .6, m.z, Math.round(def.bounty * G.bountyMul), clamp(Math.round(def.bounty / 3), 1, 6));
+  bleed(m.x, m.z, (.4 + m.rad * 1.6) * (dth === 'bones' ? .7 : 1), dth); spray(m, 5);
   removeMonster(m);
   if (def.explode) blastAround(m, def.explode);
 }
@@ -3794,7 +3807,7 @@ function finishBoss(m) {
   FX.decals.add(G.B.heightAt, m.x, m.z, 2.6, .02, .017, .015, .8, 60);
   sfx('bossDie', m.x, m.z, 1.2, 1);
   dropCoins(m.x, m.y + 1.4, m.z, Math.round(m.def.bounty * G.bountyMul), 26);
-  G.bossDown = true; removeMonster(m);
+  bleed(m.x, m.z, m.rad * 2.4, m.def.death); G.bossDown = true; removeMonster(m);
 }
 
 const SKEL_EYE = [.058, .185, .152, .07], OGRE_EYE = [.055, .125, .15, .06], BUG_EYE = [.05, .055, .19, .035];
@@ -3850,6 +3863,7 @@ function spawnFootman(tower) {
   tower.men.push(f); G.men.push(f); return f;
 }
 function killFootman(f, dx, dz) {
+  bleed(f.x, f.z, .45, 'flesh');
   f.dead = true; f.alive = false; f.gone = true; if (f.flame) { fxEmbers(f.flame.x, f.flame.y, f.flame.z, 6, .1); removeFlame(f.flame); f.flame = null; }
   f.weapon = KIT.item.blade; if (!f.torch) f.shield = KIT.item.shieldH;
   shatter(e => rigHuman(KIT.foot, SPEC.foot, e), f, [(dx || 0) * 1.6, .8, (dz || 0) * 1.6], { spread: .9, life: .8 });
@@ -4076,6 +4090,8 @@ Object.assign(G, {
   queue: [], waveT: 0, nextIn: 0, spawning: false, bossWave: false, bossAlive: false, k: 0, phaseT: 0, banner: null, started: false, timeScale: 1, trickle: 0, clearT: 0, paused: false, speed: 1, best: 0, seen: {},
 });
 
+// Hordes: more monsters per wave, packed closer, each a little frailer and worth a little less gold.
+const HORDE = { count: 1.5, hp: .8, bounty: .7, gap: .75 };
 function waveNumber() { return G.level * 5 + (G.phase === 'rise' ? 1 : Math.max(1, G.k)); }
 const ROSTER = {
   skel: [4, 3, 6, .5, 1, 5], rat: [1.7, 5, 9, .2, 2, 3], bat: [4.2, 3, 5, .35, 2, 1.3], ghoul: [5.5, 2, 4, .4, 2, 2],
@@ -4094,8 +4110,8 @@ function waveMenu(k, level) {
 function bossType() { const b = G.B.bio.boss; return b[Math.floor(G.level / BIOMES.length) % b.length]; }
 function buildWave(k, level) {
   const q = [], boss = k === 5, lv = 1 + .25 * level;
-  let budget = (34 + 25 * (k - 1)) * lv * G.press * (boss ? .7 : 1), heavy = 0, air = budget * .42;
-  const hpMul = (1 + .13 * (k - 1)) * (1 + .27 * level) * (.85 + .15 * G.press);
+  let budget = (34 + 25 * (k - 1)) * lv * G.press * (boss ? .7 : 1) * HORDE.count, heavy = 0, air = budget * .42;
+  const hpMul = (1 + .13 * (k - 1)) * (1 + .27 * level) * (.85 + .15 * G.press) * HORDE.hp;
   const menu = waveMenu(k, level), tot = menu.reduce((a, b) => a + b[1], 0);
   let t = .6;
   if (boss) q.push({ t: 2.2, type: bossType(), hpMul: (1 + .4 * level) * Math.pow(G.press, .4) });
@@ -4105,7 +4121,7 @@ function buildWave(k, level) {
     if (R[0] > budget + 5 || (R[0] >= 30 && heavy >= 1 + (level >> 1)) || (MON[type].fly && air <= 0)) { type = 'skel'; R = ROSTER.skel; }
     if (R[0] >= 30) heavy++;
     const n = Math.floor(rr(R[1], R[2] + .999)), gap = R[3];
-    for (let i = 0; i < n && budget > 0; i++) { q.push({ t, type, hpMul }); t += gap * rr(.8, 1.25); budget -= R[0]; if (MON[type].fly) air -= R[0]; }
+    for (let i = 0; i < n && budget > 0; i++) { q.push({ t, type, hpMul }); t += gap * HORDE.gap * rr(.8, 1.25); budget -= R[0]; if (MON[type].fly) air -= R[0]; }
     t += rr(1.1, 2.3) * (boss ? 1.5 : 1);
   }
   q.sort((a, b) => a.t - b.t);
@@ -4129,7 +4145,7 @@ function updateWaves(dt) {
   if (G.spawning) {
     G.waveT += dt;
     while (G.queue.length && G.queue[0].t <= G.waveT) {
-      if (G.mons.length > 84) break;
+      if (G.mons.length > 110) break;
       const e = G.queue.shift(); spawnMonster(e.type, { hpMul: e.hpMul });
     }
     if (!G.queue.length) {
@@ -4183,6 +4199,7 @@ function aiThink(dt) {
     const def = TOWER[kind];
     let need = ideal[kind] * (N + 1.6) - cnt[kind] + .35;
     if (kind === 'archer') need += air * .2 + (N === 0 ? 1 : 0); if (kind === 'spire') need += air * .12 + armor * .1; if (kind === 'bombard') need += armor * .08 + swarm * .06 + (N >= 2 && cnt.bombard === 0 ? .5 : 0); if (kind === 'guard') need += swarm * .04 + (N >= 1 && cnt.guard === 0 ? .9 : 0); if (kind === 'flamer') need += swarm * .07; if (kind === 'mace') need += armor * .08; if (kind === 'acid') need += armor * .05 + swarm * .03;
+    if ((kind === 'flamer' || kind === 'mace' || kind === 'acid') && N >= 4 && cnt[kind] === 0) need += .4;
     if (need <= 0) continue;
     for (const pad of empty) {
       const cov = padCoverage(pad, def.range[0]) / (def.range[0] * 2);
@@ -4259,7 +4276,7 @@ function activateBoard(B, lit) {
 }
 function beginBattle(first) {
   const B = G.B;
-  G.lives = G.maxLives; G.gold = 300 + 80 * G.level; G.bountyMul = 1 + .18 * G.level; G.dmgMul = 1.55 + .2 * G.level; G.press = lerp(G.press, 1, .5); UI.goldShown = G.gold; G.k = 0; G.leaks = 0; G.leakTypes = {}; G.spawning = false; G.bossWave = false; G.nextIn = first ? .9 : 1.6; G.queue = []; AI.think = .15; AI.wait = 0;
+  G.lives = G.maxLives; G.gold = 300 + 80 * G.level; G.bountyMul = (1 + .18 * G.level) * HORDE.bounty; G.dmgMul = 1.55 + .2 * G.level; G.press = lerp(G.press, 1, .5); UI.goldShown = G.gold; G.k = 0; G.leaks = 0; G.leakTypes = {}; G.spawning = false; G.bossWave = false; G.nextIn = first ? .9 : 1.6; G.queue = []; AI.think = .15; AI.wait = 0;
   const n = 4 + Math.min(3, G.level);
   for (let i = 0; i < n; i++) spawnMonster(i === n - 1 && G.level > 0 ? 'knight' : 'skel', { s: B.cave.s + 2.2 + i * 1.15, lat: rr(-.7, .7), hpMul: 1 + .22 * G.level });
   G.phase = 'play'; G.phaseT = 0;

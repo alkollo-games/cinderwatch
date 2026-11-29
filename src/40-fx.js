@@ -236,8 +236,9 @@ void main(){ vec4 a = viewMatrix * vec4(iA.xyz, 1.0), b = viewMatrix * vec4(iB.x
 }
 
 class DecalBatch {
-  constructor(cap) {
-    this.cap = cap; this.G = 4; this.next = 0; this.slots = [];
+  // keep: the decals never fade (blood that stays until the battlefield crumbles)
+  constructor(cap, keep) {
+    this.cap = cap; this.keep = !!keep; this.G = 4; this.next = 0; this.slots = [];
     const vps = (this.G + 1) * (this.G + 1), g = new THREE.BufferGeometry();
     this.pos = new THREE.BufferAttribute(new Float32Array(cap * vps * 3), 3); this.uv = new THREE.BufferAttribute(new Float32Array(cap * vps * 2), 2); this.col = new THREE.BufferAttribute(new Float32Array(cap * vps * 4), 4);
     this.pos.setUsage(THREE.DynamicDrawUsage); this.col.setUsage(THREE.DynamicDrawUsage);
@@ -266,7 +267,10 @@ void main(){ float r = length(vUv); float sd = floor(vCol.a) ; float al = fract(
       const o = (s * this.vps + j * (this.G + 1) + i) * 3, lx = (i / this.G * 2 - 1) * size, lz = (j / this.G * 2 - 1) * size, wx = x + lx * cs - lz * sn, wz = z + lx * sn + lz * cs;
       P[o] = wx; P[o + 1] = heightAt(wx, wz) + .05; P[o + 2] = wz;
     }
-    this.pos.needsUpdate = true;
+    if (!this.keep) { this.pos.needsUpdate = true; return; }
+    const C = this.col.array, v0 = s * this.vps;
+    for (let v = 0; v < this.vps; v++) { const o = (v0 + v) * 4; C[o] = r; C[o + 1] = g; C[o + 2] = b; C[o + 3] = sl.seed + Math.min(.97, alpha); }
+    this.pos.addUpdateRange(v0 * 3, this.vps * 3); this.col.addUpdateRange(v0 * 4, this.vps * 4); this.pos.needsUpdate = this.col.needsUpdate = true;
   }
   update(dt) {
     const C = this.col.array;
@@ -277,7 +281,10 @@ void main(){ float r = length(vUv); float sd = floor(vCol.a) ; float al = fract(
     }
     this.col.needsUpdate = true;
   }
-  clear() { for (const sl of this.slots) sl.life = 0; }
+  clear() {
+    for (const sl of this.slots) sl.life = 0;
+    if (this.keep) { const C = this.col.array; for (let i = 3; i < C.length; i += 4) C[i] = 0; this.col.clearUpdateRanges(); this.col.needsUpdate = true; this.next = 0; }
+  }
 }
 
 const FX = {
@@ -285,8 +292,8 @@ const FX = {
   parts: [], smokes: [], flames: [], timed: [], bolts: [], shake: 0, shakeK: 1, shakeX: 0, shakeY: 0, groundAt: () => 0,
 };
 function initFX() {
-  FX.add = new SpriteBatch(2600, false); FX.alpha = new SpriteBatch(700, true); FX.segs = new SegBatch(600); FX.decals = new DecalBatch(40);
-  R.scene.add(FX.add.mesh, FX.alpha.mesh, FX.segs.mesh, FX.decals.mesh);
+  FX.add = new SpriteBatch(2600, false); FX.alpha = new SpriteBatch(700, true); FX.segs = new SegBatch(600); FX.decals = new DecalBatch(40); FX.blood = new DecalBatch(2500, true); FX.blood.mesh.renderOrder = .5;
+  R.scene.add(FX.add.mesh, FX.alpha.mesh, FX.segs.mesh, FX.decals.mesh, FX.blood.mesh);
 }
 function fxPart(x, y, z, vx, vy, vz, life, size, r, g, b, o) {
   if (FX.parts.length > 1700) return;
@@ -395,4 +402,4 @@ function updateFX(dt, t) {
   const sh = FX.shake * FX.shake * FX.shakeK; FX.shakeX = n1(t * 31, 7) * sh * .22; FX.shakeY = n1(t * 37, 9) * sh * .22;
 }
 function endFX() { FX.add.end(); FX.alpha.end(); FX.segs.end(); }
-function clearFX() { FX.parts.length = 0; FX.smokes.length = 0; FX.timed.length = 0; FX.bolts.length = 0; FX.decals.clear(); }
+function clearFX() { FX.parts.length = 0; FX.smokes.length = 0; FX.timed.length = 0; FX.bolts.length = 0; FX.decals.clear(); FX.blood.clear(); }
