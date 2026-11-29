@@ -1,9 +1,10 @@
+const FLAME_MP3 = '__FLAME_MP3__'; // tools/build.py inlines sounds/flame.mp3 here, base64
 const AU = (function () {
-  const api = { ready: false, muted: false, unlock: unlock, setMuted: setMuted, setPaused: setPaused, play: play, setAmbience: setAmbience, update: update };
+  const api = { ready: false, muted: false, unlock: unlock, setMuted: setMuted, setPaused: setPaused, play: play, fade: fade, setAmbience: setAmbience, update: update };
 
   let ctx = null, sr = 44100;
   let nMaster = null, nMute = null, nSfx = null, nAmb = null, nMusic = null, nRevIn = null;
-  let bufWhite = null, bufPink = null, bufBrown = null;
+  let bufWhite = null, bufPink = null, bufBrown = null, bufFlame = null;
   let V = null;
   const shapeCurves = {};
   const ends = [];
@@ -393,6 +394,14 @@ const AU = (function () {
     grains(d, t + 0.08, 5, 0.32, 0.12, 0.006, 0.02, 2000, 4200, 6, 1);
   };
 
+  // The only recorded sound: the flame tower's roar. p sets how long it plays, .4 s at 0 to 5 s at 1.
+  S.flame = (d, t, p) => {
+    if (!bufFlame) return;
+    const s = ctx.createBufferSource(), g = gn(d, 1), dur = Math.min(bufFlame.duration, 0.4 + p * 4.6), e = t + dur;
+    s.buffer = bufFlame; s.playbackRate.value = rr(0.94, 1.06); s.connect(g);
+    g.gain.setValueAtTime(1, t); g.gain.setValueAtTime(1, Math.max(t, e - 0.3)); g.gain.linearRampToValueAtTime(0.0001, e);
+    s.start(t); s.stop(e + 0.05); keep(s, e + 0.05);
+  };
   const DEF = {
     bow: [S.bow, 0.05, 0.18, 1, 0.3, 0.55],
     arrowHit: [S.arrowHit, 0.045, 0.12, 0, 0.15, 0.5],
@@ -425,6 +434,7 @@ const AU = (function () {
     beaconOut: [S.beaconOut, 1.5, 0.6, 3, 3.6, 0.85],
     ignite: [S.ignite, 0.15, 0.35, 2, 1.2, 0.7],
     splash: [S.splash, 0.09, 0.3, 0, 0.5, 0.5],
+    flame: [S.flame, 0.25, 0.25, 2, 2.2, 0.9],
   };
   const CAP = [16, 22, 28, 34];
 
@@ -446,7 +456,9 @@ const AU = (function () {
     try { df[0](v.out, t, cl(+p || 0, 0, 1)); } catch (e) {}
     finishVoice(v);
     ends.push(t + df[4]);
+    return v;
   }
+  function fade(v, sec) { if (v && ctx) v.out.gain.setTargetAtTime(0.0001, ctx.currentTime, sec / 3); }
 
   function startBeds() {
     bed.windG = gn(nAmb, 0); bed.windG.connect(gn(nRevIn, 0.12));
@@ -556,6 +568,7 @@ const AU = (function () {
     nMute = gn(nMaster, api.muted ? 0 : 1);
     nSfx = gn(nMute, 1); nAmb = gn(nMute, 0.9); nMusic = gn(nMute, 0.5);
     makeBuffers();
+    try { const raw = atob(FLAME_MP3), u = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) u[i] = raw.charCodeAt(i); ctx.decodeAudioData(u.buffer, b => { bufFlame = b; }, () => {}); } catch (e) {}
     const conv = ctx.createConvolver(); conv.buffer = makeImpulse();
     conv.connect(gn(nMute, 0.5));
     nRevIn = gn(null, 1); nRevIn.connect(flt(conv, 'highpass', 120));

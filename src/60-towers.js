@@ -8,8 +8,11 @@ const TOWER = {
   bombard: { name: 'Bombard', short: 'Bombard', icon: 'bombard', cost: [120, 130, 190], range: [7.4, 8.0, 8.6], minRange: 2.3, dmg: [36, 60, 98], splash: [1.55, 1.8, 2.1], rate: [2.9, 2.7, 2.5], air: false, ground: true, light: [50, 62, 80], desc: ['Slow shells that burst.', 'Ground targets only.'] },
   spire: { name: 'Storm spire', short: 'Spire', icon: 'spire', cost: [110, 120, 180], range: [5.5, 6.0, 6.5], dmg: [17, 25, 35], jumps: [3, 4, 6], rate: [2.3, 2.1, 1.9], slow: [.36, .42, .48], slowT: [1.3, 1.5, 1.7], air: true, ground: true, light: [16, 20, 26], desc: ['Chain lightning that slows.', 'Can hit flyers.'] },
   guard: { name: 'Guard post', short: 'Guards', icon: 'guard', cost: [80, 90, 150], range: [3.4, 3.7, 4.0], n: [2, 3, 3], hp: [62, 90, 135], dmg: [7, 10, 15], rate: [7, 6, 5], air: false, ground: true, light: [55, 70, 90], desc: ['Footmen who block', 'and duel on the road.'] },
+  flamer: { name: 'Flame tower', short: 'Flamer', icon: 'flamer', cost: [100, 115, 175], range: [3.7, 4.0, 4.4], dmg: [16, 24, 34], cone: [.5, .55, .62], burn: [6, 9, 13], burnT: [2.5, 3, 3.5], burst: [1.6, 1.8, 2.1], rate: [.9, .8, .7], air: false, ground: true, light: [60, 75, 95], desc: ['Short-range fire that burns.', 'Ground targets only.'] },
 };
-const TOWER_KINDS = ['archer', 'bombard', 'spire', 'guard'];
+const TOWER_KINDS = ['archer', 'bombard', 'spire', 'guard', 'flamer'];
+// Look of the flame jet; dmg above is per second while a burst lasts. Tuned live with #tune=1.
+const FLAME_FX = { rate: 230, speed: 8.5, size: 2.15, grow: 3.2, spread: .7, drop: .95, smoke: 40, glow: 1.6, light: 5.6, r: 4.1, g: 1.05, b: .3, vol: 1 };
 
 function blueprint(kind, lvl) {
   const pieces = [], mounts = {};
@@ -106,6 +109,77 @@ function blueprint(kind, lvl) {
     if (lvl >= 1) piece('bands', 2, S => { for (const u of lvl === 2 ? [.3, .58, .82] : [.4, .75]) S.cyl(lerp(.62, .32, u) + .03, .09, 0, .42 + u * (H - .42), 0, cu, { n: 4, l: L_METAL, r: [0, PI / 4, 0], rough: .45 }); });
     piece('claws', 3, S => { for (let k = 0; k < 4; k++) { const a = k * HPI + PI / 4, cs = Math.cos(a), sn = Math.sin(a); S.seg([cs * .22, H - .12, sn * .22], [cs * .46, H + .26, sn * .46], .06, .045, basL, { l: L_ROCK, n: 4 }); S.seg([cs * .46, H + .26, sn * .46], [cs * .26, H + .74, sn * .26], .045, .012, lvl ? cu : basL, { l: lvl ? L_METAL : L_ROCK, n: 4 }); } S.cyl(.34, .12, 0, H - .02, 0, basL, { n: 4, l: L_ROCK, r: [0, PI / 4, 0] }); });
     mounts.crystal = [0, H + .42, 0]; mounts.crystalS = [.2, .24, .29][lvl]; mounts.shards = [0, 2, 4][lvl]; mounts.rings = lvl === 2; mounts.top = H + 1.2; mounts.flame = null; mounts.lightAt = [0, H + .45, 0];
+  } else if (kind === 'flamer') {
+    // A timber-framed keep wrapped in dragon scales, with a dragon head that turns to breathe fire.
+    const ns = [2, 3, 4][lvl], sh = .6, R = [.74, .8, .86][lvl], y0 = .83, Ht = y0 + ns * sh, Hc = Ht - .62, AP = Math.cos(PI / 8), rot8 = [0, PI / 8, 0];
+    const drg = C(0x6d655c), drgL = C(0x958c7e), purple = C(0x7a3aa8), lamp = C(0xffc477), bone = COL.bone;
+    const rs = i => R * (1 - .05 * i), rt = rs(ns - 1), zf = (R + .02) * AP;
+    const onFace = (S, k, r, y, w, h, dd, c, o) => { const a = k * TAU / 8, q = r * AP + dd / 2; S.box(w, h, dd, Math.cos(a) * q, y, Math.sin(a) * q, c, Object.assign({ r: [0, -a + HPI, 0] }, o)); };
+    const scale = (S, a, r, y, wS, tilt) => S.box(wS, wS * .9, .05, Math.cos(a) * r, y, Math.sin(a) * r, mixC(drg, drgL, rng() * .7), { l: L_SLATE, r: [tilt, -a + HPI, 0], ro: 'YXZ' });
+    const spike = (S, a, r, y, len, out) => S.cone(len * .13, len, Math.cos(a) * r, y, Math.sin(a) * r, bone, { n: 4, l: L_BONE, r: [out, -a + HPI, 0], ro: 'YXZ' });
+    piece('plinth', 0, S => {
+      S.cyl(R + .42, .26, 0, .13, 0, sdk, { n: 8, l: L_MASON, r: rot8 });
+      for (let k = 0; k < 5; k++) { const a = k * 1.3 + .4; S.rock(.15, Math.cos(a) * (R + .52), .22, Math.sin(a) * (R + .52), sdk); }
+      S.cyl(R + .26, .07, 0, .3, 0, wd, { n: 8, l: L_WOOD, r: rot8 });
+    });
+    piece('stone', 1, S => {
+      S.cyl(R + .02, .5, 0, .58, 0, st, { n: 8, l: L_MASON, r: rot8 });
+      onFace(S, 2, R + .02, .58, .32, .44, .03, COL.black, { jit: 0 });
+      onFace(S, 2, R + .02, .84, .46, .07, .07, wd, { l: L_WOOD });
+      for (const sg of [-1, 1]) S.box(.06, .5, .07, sg * .2, .58, zf + .035, wd, { l: L_WOOD });
+      S.seg([.36, .92, zf], [.36, 1.0, zf + .12], .02, .02, iron, { l: L_METAL, n: 4 }); S.cyl(.05, .06, .36, 1.02, zf + .13, iron, { n: 6, l: L_METAL, rt: 1.4 });
+    });
+    piece('stories', 2, S => {
+      for (let i = 0; i < ns; i++) {
+        const r = rs(i), yb = y0 + i * sh;
+        S.cyl(r, sh, 0, yb + sh / 2, 0, w, { n: 8, l: L_WOOD, r: rot8 });
+        S.cyl(r + .07, .08, 0, yb + sh - .02, 0, wd, { n: 8, l: L_WOOD, r: rot8 });
+        for (let k = 0; k < 8; k++) {
+          const ca = k * TAU / 8 + PI / 8; S.box(.07, sh, .07, Math.cos(ca) * r, yb + sh / 2, Math.sin(ca) * r, wd, { l: L_WOOD, r: [0, -ca + HPI, 0] });
+          if ((k + i) % 3 === 0) {
+            const c0 = k * TAU / 8 - PI / 8, c1 = k * TAU / 8 + PI / 8, q = r * 1.02;
+            S.seg([Math.cos(c0) * q, yb + .05, Math.sin(c0) * q], [Math.cos(c1) * q, yb + sh - .08, Math.sin(c1) * q], .022, .022, wd, { l: L_WOOD, n: 4 });
+            S.seg([Math.cos(c1) * q, yb + .05, Math.sin(c1) * q], [Math.cos(c0) * q, yb + sh - .08, Math.sin(c0) * q], .022, .022, wd, { l: L_WOOD, n: 4 });
+          } else if (!(i === 0 && k === 2)) { onFace(S, k, r, yb + sh * .5, .1, .17, .03, lamp, { emis: .9, jit: 0 }); onFace(S, k, r, yb + sh * .5 - .1, .17, .03, .05, wd, { l: L_WOOD }); }
+        }
+      }
+    });
+    piece('scales', 3, S => {
+      // a skirt of scales round the base, leaving the door clear
+      for (let j = 0; j < 3; j++) {
+        const y = .38 + j * .17, r = R + .22 - j * .06, n = Math.round(TAU * r / .22);
+        for (let i = 0; i < n; i++) { const a = (i + (j & 1) * .5) / n * TAU; if (Math.abs(angDiff(a, HPI)) < .45) continue; scale(S, a, r, y, .27, -.5 + j * .06); }
+      }
+      for (let i = 0; i < 10; i++) { const a = i / 10 * TAU + .2; if (Math.abs(angDiff(a, HPI)) > .55) spike(S, a, R + .22, 1.08, .42, .95); }
+      // the dragon's cloak down the front left, from under the head to the skirt
+      const storyR = y => rs(clamp(Math.floor((y - y0) / sh), 0, ns - 1)) + .07;
+      for (let y = 1.1, j = 0; y < Hc - .15; y += .17, j++) for (let a = PI * .6 + (j & 1) * .1; a < PI * 1.08; a += .2) scale(S, a, storyR(y), y, .26, -.42);
+      for (let y = 1.25; y < Hc; y += .38) for (const a of [PI * .56, PI * 1.12]) spike(S, a, storyR(y) + .02, y, .36, 1.0);
+      const n = Math.round(TAU * (rt + .12) / .2);
+      for (let i = 0; i < n; i++) scale(S, i / n * TAU, rt + .12, Hc - .24, .24, -.55);
+      for (let k = 0; k < 8; k += 2) spike(S, k * TAU / 8 + PI / 8, rt + .02, Ht - .25, .6 + lvl * .1, .45);
+    });
+    const hh = .4 + lvl * .06, hw = rt * .55, hz = -rt * .2, roofY = Ht + .1;
+    piece('roof', 4, S => {
+      S.cyl(rt + .12, .1, 0, Ht + .05, 0, wd, { n: 8, l: L_WOOD, r: rot8 });
+      for (let k = 0; k < 8; k++) { const ca = k * TAU / 8 + PI / 8; S.box(.06, .28, .06, Math.cos(ca) * (rt + .08), Ht + .24, Math.sin(ca) * (rt + .08), wd, { l: L_WOOD }); }
+      S.box(hw * 2, hh, hw * 1.6, 0, roofY + hh / 2, hz, wl, { l: L_WOOD });
+      for (const sg of [-1, 1]) S.box(hw * 2 + .24, .06, hw * 1.05, 0, roofY + hh + .14, hz + sg * hw * .42, wd, { l: L_WOOD, r: [sg * .6, 0, 0] });
+      S.box(.1, .12, .02, hw * .45, roofY + hh * .55, hz + hw * .8 + .01, lamp, { emis: .9, jit: 0 });
+      if (lvl === 0) PROP.barrel(S, rt * .45, Ht + .1, rt * .35, .7, rng);
+      if (lvl === 2) { S.seg([-hw * .6, roofY + hh, hz], [-hw * .6, roofY + hh + .8, hz], .04, .035, wd, { l: L_WOOD, n: 4 }); S.cone(.32, .3, -hw * .6, roofY + hh + .8, hz, COL.woodD, { n: 6, l: L_WOOD }); S.box(.4, .06, .4, -hw * .6, roofY + hh + .55, hz, wd, { l: L_WOOD }); }
+    });
+    piece('banners', 5, S => {
+      for (const k of [[0, 1], [0, 1, 6], [0, 1, 5, 6]][lvl]) {
+        const a = k * TAU / 8, r = rt * AP + .06, T = new Soup();
+        clothPanel(T, { x0: -.16, x1: .16, yTop: 0, len: .75 + lvl * .12, z: 0, col: purple, rng, nx: 2, ny: 5, rag: .2, sway: .6 });
+        S.merge(T, { p: [Math.cos(a) * r, Ht - .08, Math.sin(a) * r], ry: -a + HPI, ao: null });
+        S.box(.3, .04, .04, Math.cos(a) * (r + .01), Ht - .06, Math.sin(a) * (r + .01), wd, { l: L_WOOD, r: [0, -a + HPI, 0] });
+      }
+      if (lvl >= 1) for (const [a, u] of [[-.75, .8], [-.45, .7]]) PROP.barrel(S, Math.cos(a) * (R + .18), .33, Math.sin(a) * (R + .18), u, rng);
+    });
+    mounts.flame = [.36, 1.1, zf + .13]; mounts.flameSize = .2; mounts.top = roofY + hh + (lvl === 2 ? 1.1 : .4);
+    mounts.nozzle = [0, Hc, 0]; mounts.headZ = rt * AP * .8; mounts.headS = [1.9, 2.1, 2.3][lvl]; mounts.mouth = [0, .12, .8];
   } else {
     const W = [1.5, 1.7, 1.9][lvl], D = [1.3, 1.4, 1.5][lvl], wh = [1.05, 1.25, 1.5][lvl], stoneWalls = lvl === 2;
     piece('floor', 0, S => { S.box(W + .5, .16, D + .7, 0, .08, .1, sdk, { l: L_MASON }); S.box(.7, .1, .4, 0, .05, D / 2 + .55, st, { l: L_MASON }); });
@@ -171,7 +245,7 @@ class Tower {
     this.pieces = []; this.staticMesh = null; this.scaf = null; this.flame = null; this.flame2 = null; this.archers = []; this.men = []; this.respawn = 0;
     this.em = { x: this.x, y: this.y + 3, z: this.z, r: 1, g: .56, b: .26, I: 0, range: 13, on: 0, alive: true, seed: rnd() * 50, spot: kind !== 'spire', dx: this.sn, dz: this.cs, fl: 1, _spot: 0 };
     LT.emitters[idx] = this.em; pad.tower = this;
-    this.gunYaw = 0; this.recoil = 0; this.charge = 0; this.spin = rnd() * 6; this.hover = 0; this.appear = 0;
+    this.gunYaw = 0; this.recoil = 0; this.charge = 0; this.burst = 0; this.heat = 0; this.emit = 0; this.smk = 0; this.tick = 0; this.spin = rnd() * 6; this.hover = 0; this.appear = 0;
     this.begin();
   }
   get range() { return this.def.range[this.lvl]; }
@@ -209,6 +283,7 @@ class Tower {
     if (this.kind === 'archer') mt.archers.forEach((a, i) => this.archers.push({ l: a, yaw: this.yaw, draw: 0, cool: .4 + i * .3, e: { scale: .82, ph: 0, mv: 0, atk: -1, bow: true, draw: 0, pitch: 0, tint: [1, .9, .7], x: 0, y: 0, z: 0, yaw: 0, flash: 0 } }));
     if (this.kind === 'bombard') this.makeGun();
     if (this.kind === 'spire') this.makeCrystal();
+    if (this.kind === 'flamer') this.makeHead();
     if (this.kind === 'guard') { this.respawn = .2; }
     this.state = 'active'; this.appear = 0;
     fxDust(this.x, this.y + .2, this.z, 10, 1.3, { speed: 2.2 });
@@ -239,7 +314,7 @@ class Tower {
   upgrade() { if (this.lvl >= 2 || this.state !== 'active') return false; this.lvl++; this.spent += this.def.cost[this.lvl]; for (const m of this.men) m.lvlUp = true; this.begin(); return true; }
   sell() {
     this.alive = false; this.em.alive = false; this.em.on = 0; LT.emitters[this.idx] = null; this.pad.tower = null;
-    for (let i = 0; i < 14; i++) { _tm.compose(_tv.set(this.x + rr(-.7, .7), this.y + rr(.3, 2.4), this.z + rr(-.7, .7)), _tq.set(rr(-1, 1), rr(-1, 1), rr(-1, 1), 1).normalize(), _ts.set(1, 1, 1)); addDebris(this.kind === 'archer' || this.kind === 'guard' ? KIT.plank : KIT.rubble, _tm, null, rr(-2, 2), rr(1, 4), rr(-2, 2), rr(3, 9), rr(2, 3.5)); }
+    for (let i = 0; i < 14; i++) { _tm.compose(_tv.set(this.x + rr(-.7, .7), this.y + rr(.3, 2.4), this.z + rr(-.7, .7)), _tq.set(rr(-1, 1), rr(-1, 1), rr(-1, 1), 1).normalize(), _ts.set(1, 1, 1)); addDebris(this.kind === 'archer' || this.kind === 'guard' || this.kind === 'flamer' ? KIT.plank : KIT.rubble, _tm, null, rr(-2, 2), rr(1, 4), rr(-2, 2), rr(3, 9), rr(2, 3.5)); }
     fxDust(this.x, this.y + .4, this.z, 16, 1.6, { speed: 2.6 }); sfx('sell', this.x, this.z, 1);
     for (const m of this.men) m.leave = true;
     this.clearModel(false); R.scene.remove(this.group);
@@ -269,6 +344,7 @@ class Tower {
     if (this.kind === 'archer') this.updArcher(dt, d, lvl);
     else if (this.kind === 'bombard') this.updBombard(dt, d, lvl);
     else if (this.kind === 'spire') this.updSpire(dt, d, lvl);
+    else if (this.kind === 'flamer') this.updFlamer(dt, d, lvl);
     else this.updGuard(dt, d, lvl);
     TOWER_STUN = false;
   }
@@ -344,6 +420,67 @@ class Tower {
       lightFlash(tgt.x, tgt.y + 1.2, tgt.z, 0x9fd0ff, 520, .22, 16); lightFlash(cp.x, cp.y, cp.z, 0x9fd0ff, 300, .18, 12);
       sfx('zap', this.x, this.z, 1, lvl / 2); FX.shake = Math.min(1, FX.shake + .08);
     }
+  }
+  makeHead() {
+    const mt = this.mounts, drg = C(0x8a8178), drgL = C(0xb0a698), bone = COL.bone, sl = { l: L_SLATE, w: 8, h: 6, smooth: false };
+    this.carriage = new THREE.Group(); this.carriage.position.set(mt.nozzle[0], mt.nozzle[1], mt.nozzle[2]); this.group.add(this.carriage);
+    const H = new Soup();
+    H.seg([0, -.16, -.3], [0, .1, .22], .26, .19, drg, { l: L_SLATE, n: 6 });
+    H.sph(.24, 0, .17, .3, drg, Object.assign({ sc: [1.1, .85, 1.15] }, sl));
+    H.box(.28, .11, .38, 0, .16, .56, drgL, { l: L_SLATE, r: [-.1, 0, 0] }); H.box(.2, .09, .1, 0, .19, .75, drg, { l: L_SLATE });
+    for (const sg of [-1, 1]) {
+      H.box(.03, .02, .02, sg * .045, .23, .78, COL.black, { jit: 0 });
+      H.box(.07, .04, .16, sg * .1, .27, .38, drgL, { l: L_SLATE, r: [-.25, sg * .25, 0] });
+      H.box(.09, .06, .07, sg * .125, .22, .44, C(0xd08aff), { emis: 1, jit: 0 });
+      H.cone(.08, .6, sg * .13, .32, .22, bone, { n: 5, l: L_BONE, r: [-1.1, 0, sg * -.4] });
+      H.cone(.03, .2, sg * .17, .14, .26, bone, { n: 4, l: L_BONE, r: [-1.4, 0, sg * -.9] });
+      for (let i = 0; i < 4; i++) H.cone(.017, .07, sg * .085, .11, .45 + i * .085, bone, { n: 4, l: L_BONE, r: [PI, 0, 0] });
+    }
+    for (let i = 0; i < 4; i++) H.cone(.03, .12, 0, .3 - i * .04, .08 - i * .12, bone, { n: 4, l: L_BONE, r: [-.6, 0, 0] });
+    H.box(.15, .04, .3, 0, .1, .52, C(0x6a1810), { emis: .5, jit: 0 });
+    this.barrel = new THREE.Mesh(H.build(), MAT.world); this.barrel.castShadow = this.barrel.receiveShadow = true;
+    this.barrel.position.set(0, 0, mt.headZ); this.barrel.rotation.x = .1; this.barrel.scale.setScalar(mt.headS); this.carriage.add(this.barrel);
+    const J = new Soup(); J.box(.24, .07, .36, 0, -.035, .18, drgL, { l: L_SLATE });
+    for (const sg of [-1, 1]) for (let i = 0; i < 3; i++) J.cone(.016, .06, sg * .07, .02, .1 + i * .08, bone, { n: 4, l: L_BONE });
+    this.jaw = new THREE.Mesh(J.build(), MAT.world); this.jaw.castShadow = true; this.jaw.position.set(0, .1, .36); this.barrel.add(this.jaw);
+    this.gunYaw = this.yaw;
+  }
+  updFlamer(dt, d, lvl) {
+    const F = FLAME_FX, R0 = d.range[lvl], cone = d.cone[lvl], tgt = findTarget(this.x, this.z, R0, false, true);
+    let aligned = false;
+    if (tgt) { const want = Math.atan2(tgt.x - this.x, tgt.z - this.z); this.gunYaw = angDamp(this.gunYaw, want, 7, dt); aligned = Math.abs(angDiff(this.gunYaw, want)) < cone; }
+    else this.gunYaw = angDamp(this.gunYaw, this.yaw + Math.sin(G.t * .4 + this.idx) * .8, 1.2, dt);
+    this.carriage.rotation.y = this.gunYaw - this.yaw;
+    this.jaw.rotation.x = .12 + .5 * this.heat;
+    if (TOWER_STUN && this.burst > 0) { this.burst = 0; AU.fade(this.snd, .2); }
+    if (this.burst > 0) { this.burst -= dt; if (!tgt && this.burst > .2) { this.burst = .2; AU.fade(this.snd, .3); } if (this.burst <= 0) this.cool = d.rate[lvl]; }
+    else if (tgt && aligned && this.cool <= 0) { this.burst = d.burst[lvl]; this.snd = sfx('flame', this.x, this.z, F.vol, (d.burst[lvl] - .15) / 4.6); FX.decals.add(G.B.heightAt, tgt.x, tgt.z, .9 + lvl * .15, .02, .014, .01, .55, 18); }
+    const on = this.burst > 0; this.heat = damp(this.heat, on ? 1 : 0, on ? 12 : 5, dt);
+    if (on) {
+      this.tick += dt;
+      if (this.tick >= .25) {
+        const k = this.tick; this.tick = 0;
+        for (const m of G.mons) {
+          if (m.dead || m.hp <= 0 || m.fly || !m.vis) continue;
+          const dx = m.x - this.x, dz = m.z - this.z, dd = Math.hypot(dx, dz);
+          if (dd > R0 + m.rad || (dd > .5 && Math.abs(angDiff(Math.atan2(dx, dz), this.gunYaw)) > cone + m.rad / dd)) continue;
+          burnMonster(m, d.burn[lvl], d.burnT[lvl], this); hitMonster(m, d.dmg[lvl] * k, 'fire', 0, 0, this);
+        }
+      }
+    } else this.tick = 0;
+    this.carriage.updateMatrixWorld(true);
+    const mo = this.mounts.mouth, tp = _tv.set(mo[0], mo[1], mo[2]).applyMatrix4(this.barrel.matrixWorld), tx = tp.x, ty = tp.y, tz = tp.z, h = this.heat, dx = Math.sin(this.gunYaw), dz = Math.cos(this.gunYaw);
+    FX.add.push(tx, ty, tz, .1, .14, 0, 1, 3.3, 1.6, .5, .7 * this.em.on * (1 - h * .6), 1, this.idx * 3.7, 0, 0);
+    if (h > .02) {
+      const life = R0 / F.speed * 1.2, gy = G.B.heightAt(tx + dx * R0 * .8, tz + dz * R0 * .8) + .45, vy = (gy - ty) / life * F.drop;
+      this.emit += dt * F.rate * h;
+      while (this.emit >= 1) { this.emit -= 1; const a = this.gunYaw + rr(-1, 1) * cone * F.spread, sp = F.speed * rr(.8, 1.1), q = rr(.8, 1.2); fxPart(tx, ty, tz, Math.sin(a) * sp, vy + rr(-.5, .5), Math.cos(a) * sp, life * rr(.7, 1.05), rr(.12, .2) * F.size, F.r * q, F.g * q, F.b, { drag: .9, rise: 2, grow: F.grow }); }
+      this.smk += dt * F.smoke * h;
+      while (this.smk >= 1) { this.smk -= 1; const u = rr(.5, 1); fxSmoke(tx + dx * R0 * u, ty + vy * life * u + .3, tz + dz * R0 * u, dx * rr(.3, .9), rr(.5, 1.1), dz * rr(.3, .9), rr(.9, 1.6), rr(.3, .5), 1.1, .16, .14, .13, .5, { drag: 1.2, rise: .3 }); }
+      FX.add.push(tx + dx * R0 * .5, (ty + gy) / 2, tz + dz * R0 * .5, R0, R0, 0, 0, 1, .45, .12, .2 * h * F.glow, 2, 0, 0, 0);
+    }
+    this.em.x = tx + dx * (.3 + R0 * .45 * h); this.em.y = ty - .1; this.em.z = tz + dz * (.3 + R0 * .45 * h);
+    this.em.I = d.light[lvl] * (1 + F.light * h);
   }
   updGuard(dt, d, lvl) {
     for (let i = this.men.length - 1; i >= 0; i--) if (this.men[i].gone) this.men.splice(i, 1);

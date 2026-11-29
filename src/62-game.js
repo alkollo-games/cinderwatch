@@ -52,7 +52,7 @@ function endWave() {
   G.gold += 24 + 9 * G.k + 10 * G.level;
 }
 function updateWaves(dt) {
-  if (G.phase !== 'play') return;
+  if (G.phase !== 'play' || HASH.lab) return; // #lab=1: test bench driven by tools/admin.html, no waves
   const B = G.B;
   if (G.spawning) {
     G.waveT += dt;
@@ -99,18 +99,18 @@ function sellTower(t) {
 
 const AI = { think: .15, wait: 0, last: '' };
 function aiThink(dt) {
-  if (G.phase !== 'play' || UI.playerActive()) return;
+  if (G.phase !== 'play' || UI.playerActive() || HASH.lab) return;
   AI.think -= dt; if (AI.think > 0) return; AI.think = .5;
   const B = G.B, towers = G.towers.filter(t => t.alive), empty = B.pads.filter(p => !p.tower), N = towers.length;
-  const cnt = { archer: 0, bombard: 0, spire: 0, guard: 0 }; for (const t of towers) cnt[t.kind]++;
-  const ideal = { archer: .36, bombard: .22, spire: .2, guard: .22 };
+  const cnt = { archer: 0, bombard: 0, spire: 0, guard: 0, flamer: 0 }; for (const t of towers) cnt[t.kind]++;
+  const ideal = { archer: .32, bombard: .2, spire: .18, guard: .17, flamer: .13 };
   const lt = G.leakTypes; let air = 0, armor = 0, swarm = 0; for (const ty in lt) { const c = MON[ty].cat; if (c === 'air') air += lt[ty]; else if (c === 'armor') armor += lt[ty]; else if (c === 'swarm') swarm += lt[ty]; }
   const gatePress = sat(G.leaks / 8);
   const opts = [];
   for (const kind of TOWER_KINDS) {
     const def = TOWER[kind];
     let need = ideal[kind] * (N + 1.6) - cnt[kind] + .35;
-    if (kind === 'archer') need += air * .2 + (N === 0 ? 1 : 0); if (kind === 'spire') need += air * .12 + armor * .1; if (kind === 'bombard') need += armor * .08 + swarm * .06 + (N >= 2 && cnt.bombard === 0 ? .5 : 0); if (kind === 'guard') need += swarm * .04 + (N >= 1 && cnt.guard === 0 ? .9 : 0);
+    if (kind === 'archer') need += air * .2 + (N === 0 ? 1 : 0); if (kind === 'spire') need += air * .12 + armor * .1; if (kind === 'bombard') need += armor * .08 + swarm * .06 + (N >= 2 && cnt.bombard === 0 ? .5 : 0); if (kind === 'guard') need += swarm * .04 + (N >= 1 && cnt.guard === 0 ? .9 : 0); if (kind === 'flamer') need += swarm * .07;
     if (need <= 0) continue;
     for (const pad of empty) {
       const cov = padCoverage(pad, def.range[0]) / (def.range[0] * 2);

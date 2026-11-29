@@ -10,7 +10,7 @@ A handful of firelit towers hold the great beacon of a ruined keep against endle
 
 ## What is in it
 
-- **Four towers, three levels each**, raised piece by piece inside scaffolding: archer tower, bombard, storm spire and guard post.
+- **Five towers, three levels each**, raised piece by piece inside scaffolding: archer tower, bombard, storm spire, guard post and flame tower. The flame tower sprays a short cone of fire that sets ground monsters alight; golems, the Magma Colossus and everything in Emberscar resist it.
 - **Twenty kinds of monster**, each with its own model and trick. Skeletons, giant rats, slimes that split, shield-bearing knights and bats are joined by:
   - ghouls that run faster as they are hurt, dire wolves, and cave spiders and scarabs that slip past the guards
   - sappers whose powder keg blows up friend and foe, and wraiths that arrows and swords pass through while they fade
@@ -22,7 +22,7 @@ A handful of firelit towers hold the great beacon of a ruined keep against endle
 - **Five lands.** Each new battlefield is in the next one: Ashen Pass, Frostfall (snow, a frozen stream and falling snow), Mirefen (bog pools, willows, glowing mushrooms and fireflies), Emberscar (a lava river, charred trees and ash) and Duskmesa (dunes, palms and an oasis). A page opened without a seed starts in a random one.
 - **Light as the main character.** A flickering beacon, a brazier on every tower, flaming arrows, cannon flashes and chain lightning, with moving shadows.
 - **A miniature look.** The scene is drawn at about half resolution, then given an ordered dither, a depth-aware tilt-shift blur, a vignette and film grain.
-- **No asset files.** Every model, texture and sound is generated in code.
+- **Almost no asset files.** Every model and texture, and every sound but one, is generated in code. The flame tower's roar is a recorded sample (`sounds/flame.mp3`) that the build inlines.
 - **Small comforts.** The first time each monster appears, a line says what it does. Tower menus show what the next level brings. The wave plate shows the gold for calling a wave early. Your best wave and your mute setting are remembered.
 
 ![Frostfall, Mirefen, Emberscar and Duskmesa](media/biomes.jpg)
@@ -38,7 +38,7 @@ The game needs no input. Your first command puts you in charge, and the AI comma
 | Hover a pad or tower | Highlight it and show its range |
 | Click or tap an empty pad | Open the build menu |
 | Click or tap a tower | Upgrade or sell |
-| `1` to `4` | Pick a tower kind |
+| `1` to `5` | Pick a tower kind |
 | `U` | Upgrade the hovered or selected tower |
 | `X` | Sell the selected tower (press twice, or click Sell twice, to confirm) |
 | `Space` | Call the next wave early |
@@ -89,7 +89,7 @@ Open `index.html`. It works from `file://` with no server, no build step and no 
 python3 tools/build.py
 ```
 
-This joins `src/*.js` into `index.html` and inlines three.js from `vendor/`.
+This joins `src/*.js` into `index.html` and inlines three.js from `vendor/` and the flame tower's sound from `sounds/`.
 
 ## Layout
 
@@ -107,7 +107,8 @@ This joins `src/*.js` into `index.html` and inlines three.js from `vendor/`.
 | `src/70-pixelfont.js`, `72-ui.js` | Pixel font, HUD, menus, input |
 | `src/80-audio.js` | Synthesized sound |
 | `src/90-main.js` | Camera and main loop |
-| `tools/` | Build script and test tools |
+| `sounds/flame.mp3` | The flame tower's roar, the one recorded sound |
+| `tools/` | Build script, test tools and `admin.html` |
 
 ## Development tools
 
@@ -130,6 +131,8 @@ node tools/record.js capture 4 5130-5490,9870-10230 out.mp4
 
 `record.js` steps the game at a fixed 1/60 s, so a seed always replays the same way. `scan` logs what happens when, `stills` saves frames, and `capture` writes a video of the given frame ranges with the game's own audio.
 
+`tools/admin.html` is a test bench and tuning page, kept out of the game itself. Serve the repo (`python3 -m http.server`) and open `/tools/admin.html`. The game runs in a frame in bench mode (`#lab=1`: no waves, no AI, no lives lost, free gold): a tower stands on a pad of your choice and groups of the creeps you tick walk past it. Sliders for every tower, the flame jet and fire resistances apply live, the results list kills, creeps that got past and time to kill per creep, and damage per second per tower, and the export gives the changed values to paste into `src/`.
+
 URL flags, for example `index.html#seed=4&fps=1`:
 
 | Flag | Effect |
@@ -143,6 +146,7 @@ URL flags, for example `index.html#seed=4&fps=1`:
 | `noscale=1` | Turn off automatic resolution scaling |
 | `noopt=1` | Refresh every shadow map every frame and blur every pixel, for comparing speed |
 | `manual=1` | Do not start the loop (used by `record.js`) |
+| `lab=1` | Test bench for `tools/admin.html`: no waves, no AI commander, leaks cost no lives |
 
 ## License
 

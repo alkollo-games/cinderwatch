@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cinderwatch admin</title>
+<link rel="icon" href="data:,">
+<!-- Dev tool, not part of the game. Serve the repo (python3 -m http.server) and open /tools/admin.html.
+     The game runs in the frame in test-bench mode (#lab=1: no waves, no AI, no lives lost) and this page
+     drives it through window.__cw, which needs the same origin, so file:// will not do. -->
+<style>
+:root { color-scheme: dark; }
+html, body { margin: 0; height: 100%; background: #07080d; color: #d9d2c3; font: 12px/1.35 system-ui, sans-serif; }
+body { display: flex; }
+#game { flex: 1; border: 0; height: 100%; min-width: 0; }
+#panel { width: 390px; flex: none; height: 100%; overflow-y: auto; box-sizing: border-box; padding: 10px 12px 24px; background: #10121b; border-left: 1px solid #2a2a35; }
+h1 { font-size: 14px; margin: 0 0 6px; color: #e8b04a; }
+h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #8a8496; margin: 14px 0 6px; border-top: 1px solid #23232e; padding-top: 10px; }
+h3 { font-size: 11px; color: #b8b0a0; margin: 10px 0 4px; font-weight: 600; }
+.row { display: grid; grid-template-columns: 1fr 120px 58px; align-items: center; gap: 6px; margin: 3px 0; }
+.row input[type=range] { width: 100%; accent-color: #e8b04a; }
+input[type=number], input[type=text] { width: 58px; box-sizing: border-box; background: #07080d; color: inherit; border: 1px solid #2a2a35; border-radius: 3px; padding: 2px 4px; font: inherit; }
+button, select { background: #1b1d29; color: inherit; border: 1px solid #343447; border-radius: 4px; padding: 4px 8px; font: inherit; cursor: pointer; }
+button:hover, button:focus-visible, select:focus-visible { border-color: #e8b04a; outline: none; }
+button.on { background: #3a2c14; border-color: #e8b04a; color: #ffe2a0; }
+.bar { display: flex; flex-wrap: wrap; gap: 5px; margin: 5px 0; align-items: center; }
+.types { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 8px; margin: 4px 0; }
+.types label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; margin-top: 2px; }
+td, th { padding: 2px 4px; text-align: right; } td:first-child, th:first-child { text-align: left; }
+th { color: #8a8496; font-weight: normal; }
+tr.hl td { color: #ffb070; }
+textarea { width: 100%; height: 170px; box-sizing: border-box; background: #07080d; color: #cfc7b6; border: 1px solid #2a2a35; font: 11px ui-monospace, monospace; }
+.note { color: #8a8496; margin-top: 4px; }
+#err { color: #ff7a6a; }
+</style>
+</head>
+<body>
+<iframe id="game" title="Cinderwatch test bench"></iframe>
+<div id="panel">
+  <h1>Cinderwatch admin</h1>
+  <div id="err" role="alert"></div>
+
+  <h2>Test bench</h2>
+  <div class="bar">
+    <select id="biome" aria-label="Land"><option>ashen</option><option>frost</option><option>fen</option><option>ember</option><option>dunes</option></select>
+    <label>road seed <input id="seed" type="text" placeholder="random"></label>
+    <button id="restart">New road</button>
+  </div>
+  <div class="bar">
+    <select id="pad" aria-label="Pad"></select>
+    <select id="kind" aria-label="Tower"></select>
+    <select id="lvl" aria-label="Level"><option value="0">Level 1</option><option value="1">Level 2</option><option value="2">Level 3</option></select>
+  </div>
+  <div class="bar"><button id="place">Place tower</button><button id="clearT">Remove all towers</button></div>
+  <div class="bar"><label><input type="checkbox" id="follow"> Camera on the pad</label> <label>zoom <input type="range" id="zoom" min=".6" max="2.6" step=".05" style="width:90px"></label></div>
+  <div class="bar" id="speeds"><button data-speed="1">1x</button><button data-speed="2">2x</button><button data-speed="3">3x</button><button id="pause">Pause</button></div>
+
+  <h2>Creeps</h2>
+  <div class="types" id="types"></div>
+  <div id="stream-rows"></div>
+  <div class="bar"><label><input type="checkbox" id="stream"> Keep sending</label><button id="send">Send a group now</button><button id="clearM">Clear creeps</button></div>
+
+  <h2>Tower settings</h2>
+  <div class="bar" id="ktabs"></div>
+  <div class="bar" id="ltabs"><button data-l="0">Level 1</button><button data-l="1">Level 2</button><button data-l="2">Level 3</button></div>
+  <div id="tower-rows"></div>
+  <div id="flame-extra">
+    <h3>Look of the jet (all levels)</h3><div id="fx-rows"></div>
+    <h3>Fire resistance</h3><div id="res-rows"></div>
+  </div>
+
+  <h2>Results</h2>
+  <table id="creepStats"></table>
+  <table id="towerStats"></table>
+  <div class="bar"><button id="resetStats">Reset results</button></div>
+  <div class="note">Time to kill counts from the first hit. Got past means it walked 6 units beyond the last tower on the road, or reached the beacon.</div>
+
+  <h2>Export</h2>
+  <div class="bar"><button id="copy">Copy changed values</button><button id="reset">Reset all settings to the source</button></div>
+  <textarea id="out" readonly aria-label="Export"></textarea>
+  <div class="note">Settings stay in this browser between reloads. Paste the export where it says, then run python3 tools/build.py.</div>
+</div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), frame = $('game'), KEY = 'cinderwatch.admin';
+const COST = ['Cost', 0, 400, 5];
+// [label, min, max, step, scalar]: only fields the game reads while running.
+const FIELDS = {
+  archer: { cost: COST, range: ['Range', 1, 14, .1], dmg: ['Damage per arrow', 0, 80, 1], rate: ['Seconds between shots', .1, 4, .05] },
+  bombard: { cost: COST, range: ['Range', 1, 14, .1], minRange: ['Minimum range (all levels)', 0, 6, .1, true], dmg: ['Damage per shell', 0, 300, 1], splash: ['Blast radius', .3, 5, .05], rate: ['Seconds between shots', .3, 8, .1] },
+  spire: { cost: COST, range: ['Range', 1, 14, .1], dmg: ['Damage per bolt', 0, 150, 1], jumps: ['Chain jumps', 1, 12, 1], rate: ['Charge time (s)', .3, 6, .1], slow: ['Slow amount', 0, .95, .01], slowT: ['Slow time (s)', 0, 6, .1] },
+  guard: { cost: COST, range: ['Guard range', 1, 8, .1], n: ['Footmen', 1, 3, 1], hp: ['Footman health (new footmen)', 10, 500, 5], dmg: ['Footman damage (new footmen)', 0, 80, 1], rate: ['Respawn time (s)', .5, 20, .5] },
+  flamer: { cost: COST, range: ['Range', 1, 8, .1], cone: ['Cone half-angle (rad)', .15, 1.3, .01], dmg: ['Damage per second', 0, 150, 1], burn: ['Burn per second', 0, 60, 1], burnT: ['Burn time (s)', 0, 8, .1], burst: ['Burst length (s)', .2, 5, .1], rate: ['Pause between bursts (s)', .1, 4, .05] },
+};
+const FXS = { rate: ['Particles per second', 5, 250, 5], speed: ['Speed', 2, 20, .5], size: ['Size', .2, 3, .05], grow: ['Growth along the jet', 0, 8, .1], spread: ['Spread', 0, 1.6, .05], drop: ['Aim down', -1, 2.5, .05], smoke: ['Smoke per second', 0, 50, 1], glow: ['Glow', 0, 3, .05], light: ['Light boost', 0, 8, .1], r: ['Red', 0, 5, .05], g: ['Green', 0, 5, .05], b: ['Blue', 0, 5, .05], vol: ['Sound volume', 0, 2, .05] };
+const RES = { golem: ['Golem', 0, 1, .05], colossus: ['Magma Colossus', 0, 1, .05], ember: ['Everyone in Emberscar', 0, 1, .05] };
+const STREAM = { group: ['Creeps per group', 1, 20, 1], every: ['Seconds between groups', .5, 20, .5], hp: ['Health multiplier', .25, 6, .05] };
+const DEFAULT_BENCH = { biome: 'ashen', seed: '', pad: -1, kind: 'flamer', lvl: 0, follow: true, zoom: 1.5, types: ['skel', 'rat', 'spider', 'slime'], group: 6, every: 4, hp: 1, stream: true };
+let cw = null, base = null, S = null, tab = 'flamer', tl = 0, track = [], cstats = {}, thist = new Map(), nextAt = 0;
+
+const round = v => +(+v).toFixed(3);
+const clone = o => JSON.parse(JSON.stringify(o));
+const ember = c => c.BIOMES.find(b => b.key === 'ember');
+function load0() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function read(c) {
+  const towers = {};
+  for (const k in FIELDS) { towers[k] = {}; for (const f in FIELDS[k]) { const v = c.TOWER[k][f]; towers[k][f] = Array.isArray(v) ? v.slice() : v; } }
+  return { towers, fx: Object.assign({}, c.FLAME_FX), res: { golem: c.MON.golem.fireRes || 0, colossus: c.MON.colossus.fireRes || 0, ember: ember(c).fireRes || 0 } };
+}
+// The game reads these objects while it runs, so writing them is enough.
+function apply() {
+  if (!cw) return;
+  for (const k in S.towers) for (const f in S.towers[k]) { const v = S.towers[k][f]; cw.TOWER[k][f] = Array.isArray(v) ? v.slice() : v; }
+  Object.assign(cw.FLAME_FX, S.fx);
+  cw.MON.golem.fireRes = S.res.golem; cw.MON.colossus.fireRes = S.res.colossus; ember(cw).fireRes = S.res.ember;
+}
+
+function rows(el, spec, get, set) {
+  el.textContent = '';
+  for (const k in spec) {
+    const [label, min, max, step] = spec[k], row = document.createElement('label');
+    row.className = 'row'; row.innerHTML = '<span></span><input type="range"><input type="number">'; row.firstChild.textContent = label;
+    const [r, n] = row.querySelectorAll('input');
+    for (const i of [r, n]) { i.min = min; i.max = max; i.step = step; i.value = get(k); }
+    const on = e => { const v = round(e.target.value); if (!isFinite(v)) return; r.value = n.value = v; set(k, v); apply(); save(); };
+    r.addEventListener('input', on); n.addEventListener('change', on);
+    el.appendChild(row);
+  }
+}
+function drawSettings() {
+  for (const b of $('ktabs').children) b.classList.toggle('on', b.dataset.k === tab);
+  for (const b of $('ltabs').children) b.classList.toggle('on', +b.dataset.l === tl);
+  const spec = FIELDS[tab], T = S.towers[tab];
+  rows($('tower-rows'), spec, f => spec[f][4] ? T[f] : T[f][tl], (f, v) => { if (spec[f][4]) T[f] = v; else T[f][tl] = v; });
+  $('flame-extra').hidden = tab !== 'flamer';
+  rows($('fx-rows'), FXS, k => S.fx[k], (k, v) => { S.fx[k] = v; });
+  rows($('res-rows'), RES, k => S.res[k], (k, v) => { S.res[k] = v; });
+}
+function drawBench() {
+  const B = cw.G.B, b = S.bench;
+  $('biome').value = b.biome; $('seed').value = b.seed; $('kind').value = b.kind; $('lvl').value = b.lvl; $('follow').checked = b.follow; $('zoom').value = b.zoom; $('stream').checked = b.stream;
+  $('pad').textContent = '';
+  B.pads.map((p, i) => [p, i]).sort((a, c) => a[0].s - c[0].s).forEach(([p, i]) => $('pad').add(new Option('Pad ' + i + ' · ' + Math.round(p.s / B.L * 100) + '% along the road', i, false, i === b.pad)));
+  $('types').textContent = '';
+  for (const k in cw.MON) {
+    const l = document.createElement('label'), c = document.createElement('input');
+    c.type = 'checkbox'; c.checked = b.types.includes(k); c.onchange = () => { b.types = [...$('types').querySelectorAll('input:checked')].map(x => x.value); save(); }; c.value = k;
+    l.append(c, ' ' + cw.MON[k].name + (cw.MON[k].boss ? ' (boss)' : ''));
+    $('types').appendChild(l);
+  }
+  rows($('stream-rows'), STREAM, k => b[k], (k, v) => { b[k] = v; });
+}
+
+function load() {
+  cw = null; $('err').textContent = '';
+  const h = ['lab=1', 'biome=' + S.bench.biome];
+  if (S.bench.seed) h.push('seed=' + encodeURIComponent(S.bench.seed));
+  frame.src = '../index.html#' + h.join('&');
+}
+frame.addEventListener('load', () => {
+  let tries = 0;
+  const wait = setInterval(() => {
+    let c;
+    try { c = frame.contentWindow.__cw; } catch (e) { clearInterval(wait); $('err').textContent = 'Cannot reach the game frame. Serve the repo (python3 -m http.server) and open /tools/admin.html from it.'; return; }
+    if (c && c.TOWER && c.G.B) { clearInterval(wait); connect(c); }
+    else if (++tries > 150) { clearInterval(wait); $('err').textContent = 'The game did not start (no __cw after 15 s). Rebuild with python3 tools/build.py.'; }
+  }, 100);
+});
+function connect(c) {
+  cw = c; base = read(c);
+  const saved = load0();
+  S.towers = clone(base.towers); S.fx = Object.assign({}, base.fx, saved.fx); S.res = Object.assign({}, base.res, saved.res);
+  if (saved.towers) for (const k in S.towers) for (const f in S.towers[k]) { const v = saved.towers[k] && saved.towers[k][f]; if (v !== undefined && Array.isArray(v) === Array.isArray(S.towers[k][f])) S.towers[k][f] = v; }
+  const B = c.G.B, b = S.bench;
+  if (!(b.pad >= 0 && b.pad < B.pads.length)) { let best = 0; B.pads.forEach((p, i) => { if (Math.abs(p.s / B.L - .45) < Math.abs(B.pads[best].s / B.L - .45)) best = i; }); b.pad = best; }
+  apply(); save(); drawBench(); drawSettings();
+  track = []; cstats = {}; thist = new Map(); nextAt = c.G.t + 1;
+  place();
+}
+
+function place() {
+  if (!cw) return; const G = cw.G, pad = G.B.pads[S.bench.pad];
+  if (pad.tower) { const t = pad.tower; t.sell(); G.towers.splice(G.towers.indexOf(t), 1); }
+  cw.build(S.bench.pad, S.bench.kind, S.bench.lvl);
+}
+function sendGroup() {
+  const G = cw.G, b = S.bench; if (!b.types.length || G.phase !== 'play' || G.mons.filter(m => !m.dead).length > 60) return;
+  const pad = G.B.pads[b.pad], s0 = Math.max(.7, pad.s - 9);
+  for (let i = 0; i < b.group; i++) {
+    const type = b.types[i % b.types.length], m = cw.spawnMonster(type, { s: Math.max(.5, s0 - i * .55), hpMul: b.hp, pop: 1 });
+    track.push({ m, type, t0: G.t, hit: -1 }); (cstats[type] = cstats[type] || { sent: 0, killed: 0, past: 0, ttk: 0 }).sent++;
+  }
+}
+const live = fn => () => { if (cw && cw.G.B) fn(cw, cw.G); };
+$('restart').onclick = () => { S.bench.biome = $('biome').value; S.bench.seed = $('seed').value.trim(); S.bench.pad = -1; save(); load(); };
+$('pad').onchange = () => { S.bench.pad = +$('pad').value; save(); };
+$('kind').onchange = () => { S.bench.kind = $('kind').value; save(); };
+$('lvl').onchange = () => { S.bench.lvl = +$('lvl').value; save(); };
+$('place').onclick = live(place);
+$('clearT').onclick = live((c, G) => { for (const t of G.towers.slice()) { t.sell(); G.towers.splice(G.towers.indexOf(t), 1); } });
+$('follow').onchange = () => { S.bench.follow = $('follow').checked; save(); if (cw && !S.bench.follow) cw.lock = null; };
+$('zoom').oninput = () => { S.bench.zoom = +$('zoom').value; save(); };
+$('stream').onchange = () => { S.bench.stream = $('stream').checked; save(); };
+$('send').onclick = live(sendGroup);
+$('clearM').onclick = live((c, G) => { for (const m of G.mons) if (!m.dead) c.removeMonster(m); });
+for (const b of document.querySelectorAll('[data-speed]')) b.onclick = live((c, G) => { G.speed = +b.dataset.speed; G.paused = false; });
+$('pause').onclick = live((c, G) => { G.paused = !G.paused; });
+for (const k in FIELDS) { const b = document.createElement('button'); b.dataset.k = k; b.textContent = k[0].toUpperCase() + k.slice(1); b.onclick = () => { tab = k; if (S.towers) drawSettings(); }; $('ktabs').appendChild(b); $('kind').add(new Option(k[0].toUpperCase() + k.slice(1), k)); }
+for (const b of $('ltabs').children) b.onclick = () => { tl = +b.dataset.l; if (S.towers) drawSettings(); };
+$('resetStats').onclick = () => { track = []; cstats = {}; thist = new Map(); };
+$('reset').onclick = () => { if (!cw) return; S.towers = clone(base.towers); S.fx = clone(base.fx); S.res = clone(base.res); apply(); save(); drawSettings(); };
+
+const fmt = v => Array.isArray(v) ? '[' + v.map(fmt).join(', ') + ']' : typeof v === 'number' ? String(round(v)).replace(/^(-?)0\./, '$1.') : typeof v === 'string' ? "'" + v.replace(/'/g, "\\'") + "'" : String(v);
+const obj = o => '{ ' + Object.entries(o).map(([k, v]) => k + ': ' + fmt(v)).join(', ') + ' }';
+$('copy').onclick = () => {
+  if (!cw) return; let t = '';
+  const kinds = Object.keys(FIELDS).filter(k => JSON.stringify(S.towers[k]) !== JSON.stringify(base.towers[k]));
+  if (kinds.length) t += '// src/60-towers.js, replace these lines in TOWER:\n' + kinds.map(k => '  ' + k + ': ' + obj(cw.TOWER[k]) + ',').join('\n') + '\n\n';
+  if (JSON.stringify(S.fx) !== JSON.stringify(base.fx)) t += '// src/60-towers.js:\nconst FLAME_FX = ' + obj(S.fx) + ';\n\n';
+  if (JSON.stringify(S.res) !== JSON.stringify(base.res)) t += '// src/61-monsters.js: golem fireRes: ' + fmt(S.res.golem) + ', colossus fireRes: ' + fmt(S.res.colossus) + "\n// src/29-biome.js, key: 'ember': fireRes: " + fmt(S.res.ember) + '\n';
+  t = t || 'No changes from the source values.';
+  $('out').value = t; $('out').select();
+  if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => { $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy changed values'; }, 1500); }, () => {});
+};
+
+// Bench loop: free gold, camera, creep stream and results, all on the game's clock.
+setInterval(live((c, G) => {
+  const B = G.B, b = S.bench, pad = B.pads[b.pad];
+  G.gold = Math.max(G.gold, 99999);
+  if (b.follow && pad) c.lock = [pad.x, pad.z, b.zoom];
+  if (nextAt > G.t + b.every * 2) nextAt = G.t;
+  if (b.stream && G.t >= nextAt) { sendGroup(); nextAt = G.t + b.every; }
+  let passS = 0; for (const t of G.towers) if (t.alive) passS = Math.max(passS, t.pad.s + 6);
+  for (const r of track) {
+    if (r.done) continue; const m = r.m, st = cstats[r.type];
+    if (r.hit < 0 && m.hp < m.maxHp) r.hit = G.t;
+    if (m.hp <= 0) { r.done = true; st.killed++; st.ttk += G.t - (r.hit < 0 ? r.t0 : r.hit); }
+    else if (m.dead || (!m.fly && m.s > passS)) { r.done = true; st.past++; }
+  }
+  if (track.length > 400) track = track.filter(r => !r.done);
+  for (const b2 of document.querySelectorAll('[data-speed]')) b2.classList.toggle('on', +b2.dataset.speed === G.speed && !G.paused);
+  $('pause').classList.toggle('on', !!G.paused);
+  let h = '<tr><th>Creep</th><th>sent</th><th>killed</th><th>got past</th><th>kill %</th><th>time to kill</th></tr>';
+  for (const k in cstats) { const s = cstats[k], done = s.killed + s.past; h += '<tr><td>' + c.MON[k].name + '</td><td>' + s.sent + '</td><td>' + s.killed + '</td><td>' + s.past + '</td><td>' + (done ? Math.round(s.killed / done * 100) + '%' : '-') + '</td><td>' + (s.killed ? (s.ttk / s.killed).toFixed(1) + ' s' : '-') + '</td></tr>'; }
+  $('creepStats').innerHTML = h;
+  h = '<tr><th>Tower</th><th>level</th><th>dmg/s (10 s)</th><th>kills</th></tr>';
+  for (const t of G.towers) {
+    if (!t.alive) continue; let q = thist.get(t); if (!q) thist.set(t, q = []);
+    q.push([G.t, t.dealt]); while (q.length > 2 && G.t - q[1][0] >= 10) q.shift();
+    const span = G.t - q[0][0], dps = span > .5 ? (t.dealt - q[0][1]) / span : 0;
+    h += '<tr' + (t.pad === pad ? ' class="hl"' : '') + '><td>' + t.def.short + ' (pad ' + G.B.pads.indexOf(t.pad) + ')</td><td>' + (t.lvl + 1) + '</td><td>' + dps.toFixed(1) + '</td><td>' + t.kills + '</td></tr>';
+  }
+  $('towerStats').innerHTML = h;
+}), 100);
+
+S = Object.assign({ bench: Object.assign({}, DEFAULT_BENCH) }, { bench: Object.assign({}, DEFAULT_BENCH, load0().bench) });
+load();
+</script>
+</body>
+</html>

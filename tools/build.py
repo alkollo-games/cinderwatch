@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import base64
 import glob
 import os
 import sys
@@ -35,9 +36,14 @@ def game():
     return code
 
 
+def flame_mp3():
+    with open(os.path.join(ROOT, 'sounds', 'flame.mp3'), 'rb') as f:
+        return base64.b64encode(f.read()).decode('ascii')
+
+
 def main():
     shell = open(os.path.join(ROOT, 'src', 'shell.html'), encoding='utf-8').read()
-    html = shell.replace('/*__THREE__*/', three_classic()).replace('/*__GAME__*/', game())
+    html = shell.replace('/*__THREE__*/', three_classic()).replace('/*__GAME__*/', game().replace('__FLAME_MP3__', flame_mp3()))
     outs = [os.path.join(ROOT, 'index.html')] + sys.argv[1:]
     for out in outs:
         with open(out, 'w', encoding='utf-8') as f:
