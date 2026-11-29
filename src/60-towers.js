@@ -247,12 +247,13 @@ function scaffoldGeo(w, h) {
 }
 
 let TOWER_STUN = false;
-function findTarget(x, z, range, air, ground, minRange = 0) {
+// body: count the monster's size, so a melee tower reaches a big monster as soon as its body is in range
+function findTarget(x, z, range, air, ground, minRange = 0, body = false) {
   if (G.phase !== 'play' || TOWER_STUN) return null;
   let best = null, bp = -1; const r2 = range * range, m2 = minRange * minRange;
   for (const m of G.mons) {
     if (m.dead || m.hp <= 0 || !m.vis) continue; if (m.fly ? !air : !ground) continue;
-    const d = dist2(x, z, m.x, m.z); if (d > r2 || d < m2) continue;
+    const d = dist2(x, z, m.x, m.z); if (d > (body ? (range + m.rad) * (range + m.rad) : r2) || d < m2) continue;
     const sc = m.prog + (m.fly ? 2 : 0) + (m.def.boss ? -.0 : 0); if (sc > bp) { bp = sc; best = m; }
   }
   return best;
@@ -479,7 +480,7 @@ class Tower {
     this.gunYaw = this.yaw;
   }
   updFlamer(dt, d, lvl) {
-    const F = FLAME_FX, R0 = d.range[lvl], cone = d.cone[lvl], tgt = findTarget(this.x, this.z, R0, false, true);
+    const F = FLAME_FX, R0 = d.range[lvl], cone = d.cone[lvl], tgt = findTarget(this.x, this.z, R0, false, true, 0, true);
     let aligned = false;
     if (tgt) { const want = Math.atan2(tgt.x - this.x, tgt.z - this.z); this.gunYaw = angDamp(this.gunYaw, want, 7, dt); aligned = Math.abs(angDiff(this.gunYaw, want)) < cone; }
     else this.gunYaw = angDamp(this.gunYaw, this.yaw + Math.sin(G.t * .4 + this.idx) * .8, 1.2, dt);
@@ -556,7 +557,7 @@ class Tower {
     const mt = this.mounts, [L1, L2] = mt.arm, P = this.pose, sy = this.y + mt.shoulder[1];
     const aim = (m, ahead) => { const q = aimPoint(m, ahead, _ap2), D = clamp(Math.hypot(q.x - this.x, q.z - this.z) - .7 - mt.fwd, .8, L1 + L2); this.hit = armIK(L1, L2, D, G.B.heightAt(q.x, q.z) + mt.maceR * .3 + .05 - sy); return Math.atan2(q.x - this.x, q.z - this.z); };
     if (this.sw === 0) {
-      const tgt = findTarget(this.x, this.z, d.range[lvl], false, true);
+      const tgt = findTarget(this.x, this.z, d.range[lvl], false, true, 0, true);
       if (tgt) { const want = Math.atan2(tgt.x - this.x, tgt.z - this.z); this.gunYaw = angDamp(this.gunYaw, want, 4, dt); if (this.cool <= 0 && Math.abs(angDiff(this.gunYaw, want)) < .3) { this.sw = 1; this.swT = 0; this.from = { a1: P.a1, a2: P.a2 }; this.tgt = tgt; aim(tgt, .66); sfx('hammer', this.x, this.z, .7, .1); } }
       else this.gunYaw = angDamp(this.gunYaw, this.yaw + Math.sin(G.t * .3 + this.idx) * .5, 1, dt);
       P.a1 = damp(P.a1, MACE_REST.a1, 2, dt); P.a2 = damp(P.a2, MACE_REST.a2, 2, dt);
