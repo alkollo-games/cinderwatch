@@ -14,11 +14,16 @@ class PartBatch {
   }
   put(mat, flash = 0, tint = null) {
     if (RIG_CAPTURE) { RIG_CAPTURE(this, mat, tint); return; }
-    if (this.n >= this.cap) return; const i = this.n++;
+    if (this.n >= this.cap) this.grow(); const i = this.n++;
     mat.toArray(this.mesh.instanceMatrix.array, i * 16);
     const c = this.mesh.instanceColor.array;
     if (tint) { c[i * 3] = tint[0]; c[i * 3 + 1] = tint[1]; c[i * 3 + 2] = tint[2]; } else { c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = 1; }
     this.flash.array[i] = flash;
+  }
+  // Corpses stay on the field, so a batch can outgrow the cap it was built with: double it (the old GPU buffers are left to three).
+  grow() {
+    const cap = this.cap * 2, m = this.mesh, re = a => { const b = new THREE.InstancedBufferAttribute(new Float32Array(cap * a.itemSize), a.itemSize); b.array.set(a.array); b.setUsage(THREE.DynamicDrawUsage); return b; };
+    m.instanceMatrix = re(m.instanceMatrix); m.instanceColor = re(m.instanceColor); this.flash = re(this.flash); m.geometry.setAttribute('aFlash', this.flash); this.cap = cap;
   }
   end() {
     const m = this.mesh; m.count = this.n; m.visible = this.n > 0;
@@ -244,16 +249,22 @@ function rigBat(e, K = KIT.bat, wx = .06, wy = .02) {
   return M0;
 }
 
-const DEB = [];
+// Killed enemies' body parts never fade (life Infinity) until the battlefield crumbles.
+// shortcut: past DEB_MAX the oldest kept part goes, so a long level stays smooth; raise it if old corpses visibly vanish.
+const DEB = [], DEB_MAX = 4000; let debN = 0;
 const _dq = new THREE.Quaternion(), _dax = new THREE.Vector3(), _dp = new THREE.Vector3(), _ds = new THREE.Vector3(), _dm = new THREE.Matrix4();
 function addDebris(batch, mat, tint, vx, vy, vz, spin, life, o = {}) {
-  if (DEB.length > 520) return null;
-  const d = { batch, p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3(), vx, vy, vz, w: new THREE.Vector3(rr(-1, 1), rr(-1, 1), rr(-1, 1)).normalize(), ws: spin, life, max: life, tint: tint ? tint.slice() : null, rad: o.rad || batch.rad, rest: false, coin: o.coin || 0, bounce: o.bounce === undefined ? .32 : o.bounce, flash: o.flash || 0, goo: o.goo || 0, hold: o.hold || 0 };
+  if (DEB.length >= DEB_MAX && !dropOldestKept()) return null;
+  const d = { id: debN++, batch, p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3(), vx, vy, vz, w: new THREE.Vector3(rr(-1, 1), rr(-1, 1), rr(-1, 1)).normalize(), ws: spin, life, max: life, tint: tint ? tint.slice() : null, rad: o.rad || batch.rad, rest: false, coin: o.coin || 0, bounce: o.bounce === undefined ? .32 : o.bounce, flash: o.flash || 0, goo: o.goo || 0, hold: o.hold || 0 };
   mat.decompose(d.p, d.q, d.s); d.rad *= Math.max(d.s.x, d.s.y); DEB.push(d); return d;
+}
+function dropOldestKept() {
+  let k = -1; for (let i = 0; i < DEB.length; i++) if (DEB[i].life === Infinity && (k < 0 || DEB[i].id < DEB[k].id)) k = i;
+  if (k >= 0) swapRemove(DEB, k); return k >= 0;
 }
 function shatter(rigFn, e, impulse, o = {}) {
   const ix = impulse[0], iy = impulse[1], iz = impulse[2], spread = o.spread === undefined ? 1.6 : o.spread;
-  RIG_CAPTURE = (batch, mat, tint) => { addDebris(batch, mat, tint, ix + rr(-spread, spread), iy + rr(.4, 2.2) * (o.up || 1), iz + rr(-spread, spread), rr(3, 11), rr(3.2, 5.5) * (o.life || 1), { hold: o.hold ? rr(0, o.hold) : 0 }); };
+  RIG_CAPTURE = (batch, mat, tint) => { addDebris(batch, mat, tint, ix + rr(-spread, spread), iy + rr(.4, 2.2) * (o.up || 1), iz + rr(-spread, spread), rr(3, 11), o.keep ? Infinity : rr(3.2, 5.5) * (o.life || 1), { hold: o.hold ? rr(0, o.hold) : 0 }); };
   try { rigFn(e); } finally { RIG_CAPTURE = null; }
 }
 function updateDebris(dt, groundAt, onCoin) {
