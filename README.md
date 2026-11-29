@@ -10,7 +10,7 @@ A handful of firelit towers hold the great beacon of a ruined keep against endle
 
 ## What is in it
 
-- **Five towers, three levels each**, raised piece by piece inside scaffolding: archer tower, bombard, storm spire, guard post and flame tower. The flame tower sprays a short cone of fire that sets ground monsters alight; golems, the Magma Colossus and everything in Emberscar resist it.
+- **Seven towers, three levels each**, raised piece by piece inside scaffolding: archer tower, bombard, storm spire, guard post, flame tower, mace tower and acid tower. The flame tower is a dragon keep whose head breathes a short cone of fire that sets ground monsters alight; golems, the Magma Colossus and everything in Emberscar resist it. The mace tower swings a spiked mace on a jointed arm down on the road, crushing, knocking back and stunning what it hits. The acid tower lobs glowing green acid a long way from a glass bubble on its back: it does little harm at once, but it sticks, eating and slowing what it coats, and leaves puddles that coat whatever walks through.
 - **Twenty kinds of monster**, each with its own model and trick. Skeletons, giant rats, slimes that split, shield-bearing knights and bats are joined by:
   - ghouls that run faster as they are hurt, dire wolves, and cave spiders and scarabs that slip past the guards
   - sappers whose powder keg blows up friend and foe, and wraiths that arrows and swords pass through while they fade
@@ -22,7 +22,7 @@ A handful of firelit towers hold the great beacon of a ruined keep against endle
 - **Five lands.** Each new battlefield is in the next one: Ashen Pass, Frostfall (snow, a frozen stream and falling snow), Mirefen (bog pools, willows, glowing mushrooms and fireflies), Emberscar (a lava river, charred trees and ash) and Duskmesa (dunes, palms and an oasis). A page opened without a seed starts in a random one.
 - **Light as the main character.** A flickering beacon, a brazier on every tower, flaming arrows, cannon flashes and chain lightning, with moving shadows.
 - **A miniature look.** The scene is drawn at about half resolution, then given an ordered dither, a depth-aware tilt-shift blur, a vignette and film grain.
-- **Almost no asset files.** Every model and texture, and every sound but one, is generated in code. The flame tower's roar is a recorded sample (`sounds/flame.mp3`) that the build inlines.
+- **Almost no asset files.** Every model and texture, and every sound but three, is generated in code. The flame tower's roar, the mace tower's strike and the acid tower's bubbling are recorded samples (`sounds/`) that the build inlines.
 - **Small comforts.** The first time each monster appears, a line says what it does. Tower menus show what the next level brings. The wave plate shows the gold for calling a wave early. Your best wave and your mute setting are remembered.
 
 ![Frostfall, Mirefen, Emberscar and Duskmesa](media/biomes.jpg)
@@ -38,7 +38,7 @@ The game needs no input. Your first command puts you in charge, and the AI comma
 | Hover a pad or tower | Highlight it and show its range |
 | Click or tap an empty pad | Open the build menu |
 | Click or tap a tower | Upgrade or sell |
-| `1` to `5` | Pick a tower kind |
+| `1` to `7` | Pick a tower kind |
 | `U` | Upgrade the hovered or selected tower |
 | `X` | Sell the selected tower (press twice, or click Sell twice, to confirm) |
 | `Space` | Call the next wave early |
@@ -89,7 +89,7 @@ Open `index.html`. It works from `file://` with no server, no build step and no 
 python3 tools/build.py
 ```
 
-This joins `src/*.js` into `index.html` and inlines three.js from `vendor/` and the flame tower's sound from `sounds/`.
+This joins `src/*.js` into `index.html` and inlines three.js from `vendor/` and the recorded sounds from `sounds/`.
 
 ## Layout
 
@@ -107,7 +107,7 @@ This joins `src/*.js` into `index.html` and inlines three.js from `vendor/` and 
 | `src/70-pixelfont.js`, `72-ui.js` | Pixel font, HUD, menus, input |
 | `src/80-audio.js` | Synthesized sound |
 | `src/90-main.js` | Camera and main loop |
-| `sounds/flame.mp3` | The flame tower's roar, the one recorded sound |
+| `sounds/` | The three recorded sounds: the flame tower's roar, the mace tower's strike and the acid tower's bubbling |
 | `tools/` | Build script, test tools and `admin.html` |
 
 ## Development tools

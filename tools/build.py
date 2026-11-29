@@ -36,14 +36,18 @@ def game():
     return code
 
 
-def flame_mp3():
-    with open(os.path.join(ROOT, 'sounds', 'flame.mp3'), 'rb') as f:
-        return base64.b64encode(f.read()).decode('ascii')
+def inline_sounds(code):
+    for path in sorted(glob.glob(os.path.join(ROOT, 'sounds', '*.mp3'))):
+        name = os.path.splitext(os.path.basename(path))[0].upper()
+        with open(path, 'rb') as f:
+            code = code.replace('__%s_MP3__' % name, base64.b64encode(f.read()).decode('ascii'))
+    assert '_MP3__' not in code, 'a sound placeholder has no file in sounds/'
+    return code
 
 
 def main():
     shell = open(os.path.join(ROOT, 'src', 'shell.html'), encoding='utf-8').read()
-    html = shell.replace('/*__THREE__*/', three_classic()).replace('/*__GAME__*/', game().replace('__FLAME_MP3__', flame_mp3()))
+    html = shell.replace('/*__THREE__*/', three_classic()).replace('/*__GAME__*/', inline_sounds(game()))
     outs = [os.path.join(ROOT, 'index.html')] + sys.argv[1:]
     for out in outs:
         with open(out, 'w', encoding='utf-8') as f:
