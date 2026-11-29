@@ -69,7 +69,7 @@ function hitMonster(m, dmg, kind, dx, dz, tower) {
   if (kind === 'arrow' && m.def.armor) { dmg *= m.def.armor; if (rnd() < .6) { fxSparks(m.x, m.y + m.hitH, m.z, 3, 3, 2.4, 2.2, 1.6, { size: .05 }); } }
   if (kind === 'fire') dmg *= Math.max(0, 1 - (m.def.fireRes || 0)) * (1 - (G.B.bio.fireRes || 0));
   m.hp -= dmg; m.flash = 1;
-  if (kind !== 'fire' && kind !== 'acid' && dmg >= 6 && rnd() < .3) { const a = rnd() * TAU, q = m.rad * rr(.5, 1.6); bleed(m.x + Math.cos(a) * q, m.z + Math.sin(a) * q, rr(.1, .2) * (1 + dmg / 60), m.def.death); spray(m, 2); } m.flinch = m.def.boss ? Math.max(m.flinch, .25) : 1; m.hitAt = G.t;
+  if (kind !== 'fire' && kind !== 'acid' && dmg >= 6 && rnd() < .6) { const a = rnd() * TAU, q = m.rad * rr(.5, 1.6); bleed(m.x + Math.cos(a) * q, m.z + Math.sin(a) * q, rr(.13, .26) * (1 + dmg / 60), m.def.death); spray(m, 2); } m.flinch = m.def.boss ? Math.max(m.flinch, .25) : 1; m.hitAt = G.t;
   const kb = (kind === 'blast' ? 2.6 : kind === 'smash' ? 2.4 : kind === 'sword' ? 1.3 : kind === 'arrow' ? .7 : .2) / Math.sqrt(m.mass);
   if (!m.fly && (dx || dz)) { const p = pathAt(G.B, m.s, _ap); m.ks += (dx * p.tx + dz * p.tz) * kb; m.kl += (-dx * p.tz + dz * p.tx) * kb; }
   if (tower) { tower.dealt += dmg; tower.recent += dmg; }
@@ -116,7 +116,9 @@ function killMonster(m, kind, dx, dz, tower) {
   if (def.split && G.mons.length < 90) { const [ty, n] = def.split; for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) * 2 - 1 : 0; spawnMonster(ty, { s: Math.max(.5, m.s - .15 - .1 * Math.abs(u)), lat: clamp(m.lat + u * .34, -.95, .95), hpMul: m.maxHp / def.hp, pop: 1 }).kl = u * 2.2; } }
   if (m.torch && m.flame) fxEmbers(m.flame.x, m.flame.y, m.flame.z, 8, .15);
   dropCoins(m.x, m.y + m.hitH * .6, m.z, Math.round(def.bounty * G.bountyMul), clamp(Math.round(def.bounty / 3), 1, 6));
-  bleed(m.x, m.z, (.4 + m.rad * 1.6) * (dth === 'bones' ? .7 : 1), dth); spray(m, 5);
+  bleed(m.x, m.z, (.55 + m.rad * 2.2) * (dth === 'bones' ? .75 : 1), dth);
+  for (let i = 0; i < 2; i++) { const a = rnd() * TAU, q = m.rad * rr(.8, 2); bleed(m.x + Math.cos(a) * q, m.z + Math.sin(a) * q, rr(.15, .3) * (1 + m.rad), dth); }
+  spray(m, 7);
   removeMonster(m);
   if (def.explode) blastAround(m, def.explode);
 }
@@ -285,6 +287,7 @@ function updateUnits(dt) {
       else if (m.vis) {
         // acid eating in: drips, green fumes and small green crackles
         if (rnd() < dt * 10) fxPart(m.x + rr(-.5, .5) * m.rad, m.y + m.hitH * rr(.5, 1.2), m.z + rr(-.5, .5) * m.rad, 0, rr(-.4, 0), 0, rr(.3, .6), rr(.05, .09), .4, 1.6, .15, { grav: 6 });
+        if (rnd() < dt * 1.5) FX.blood.add(G.B.heightAt, m.x + rr(-.5, .5) * m.rad, m.z + rr(-.5, .5) * m.rad, rr(.1, .2), .03, .14, .02, .85);
         if (rnd() < dt * 7) fxSmoke(m.x + rr(-.4, .4) * m.rad, m.y + m.hitH * rr(.6, 1.3), m.z + rr(-.4, .4) * m.rad, rr(-.1, .1), rr(.4, .8), rr(-.1, .1), rr(.6, 1.1), rr(.12, .2), .5, .35, .8, .2, .4, { drag: 1, rise: .3 });
         if (rnd() < dt * 4) { const a = rnd() * TAU; fxBolt([m.x, m.y + m.hitH, m.z], [m.x + Math.cos(a) * m.rad * .8, m.y + m.hitH + rr(-.15, .2), m.z + Math.sin(a) * m.rad * .8], .06, [.4, 1.4, .25], .014); }
       }

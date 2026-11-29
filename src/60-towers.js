@@ -487,7 +487,7 @@ class Tower {
     this.jaw.rotation.x = .12 + .5 * this.heat;
     if (TOWER_STUN && this.burst > 0) { this.burst = 0; AU.fade(this.snd, .2); }
     if (this.burst > 0) { this.burst -= dt; if (!tgt && this.burst > .2) { this.burst = .2; AU.fade(this.snd, .3); } if (this.burst <= 0) this.cool = d.rate[lvl]; }
-    else if (tgt && aligned && this.cool <= 0) { this.burst = d.burst[lvl]; this.snd = sfx('flame', this.x, this.z, F.vol, (d.burst[lvl] - .15) / 4.6); FX.decals.add(G.B.heightAt, tgt.x, tgt.z, .9 + lvl * .15, .02, .014, .01, .55, 18); }
+    else if (tgt && aligned && this.cool <= 0) { this.burst = d.burst[lvl]; this.snd = sfx('flame', this.x, this.z, F.vol, (d.burst[lvl] - .15) / 4.6); FX.decals.add(G.B.heightAt, tgt.x, tgt.z, .9 + lvl * .15, .02, .014, .01, .55, 18); FX.blood.add(G.B.heightAt, tgt.x, tgt.z, .8 + lvl * .12, .02, .015, .01, .6); }
     const on = this.burst > 0; this.heat = damp(this.heat, on ? 1 : 0, on ? 12 : 5, dt);
     if (on) {
       this.tick += dt;
@@ -580,7 +580,7 @@ class Tower {
     }
     fxDust(x, y + .05, z, 16, R0, { speed: 3.4 }); fxSparks(x, y + .2, z, 10, 5, 3, 2, .8, { size: .07 });
     fxTimed(4, x, y + .08, z, R0 * 2.4, R0 * 2.4, 1.2, .9, .6, .55, .35, { ground: true });
-    FX.decals.add(G.B.heightAt, x, z, R0 * .9, .02, .018, .016, .8, 30);
+    FX.decals.add(G.B.heightAt, x, z, R0 * .9, .02, .018, .016, .8, 30); FX.blood.add(G.B.heightAt, x, z, R0 * .8, .03, .025, .02, .7);
     for (let i = 0; i < 7; i++) { _tm.compose(_tv.set(x + rr(-.4, .4), y + .2, z + rr(-.4, .4)), _tq.set(rr(-1, 1), rr(-1, 1), rr(-1, 1), 1).normalize(), _ts.set(.6, .6, .6)); addDebris(KIT.rubble, _tm, [.5, .45, .4], rr(-3, 3), rr(3, 6), rr(-3, 3), rr(4, 10), rr(1.4, 2.4)); }
     FX.shake = Math.min(1.2, FX.shake + .35); sfx('mace', x, z, 1, rnd());
   }
@@ -705,7 +705,7 @@ function acidSplash(g) {
   const d = g.d, lvl = g.lvl, x = g.tx, z = g.tz, y = g.ty, R = d.pool[lvl];
   fxSparks(x, y + .1, z, 14, 4, .4, 1.7, .2, { size: .07, grav: 9, lo: .4, hi: 1.4 });
   for (let i = 0; i < 4; i++) fxSmoke(x + rr(-.3, .3), y + .2, z + rr(-.3, .3), rr(-.4, .4), rr(.3, .8), rr(-.4, .4), rr(.8, 1.5), .4, .8, .3, .5, .2, .35, { drag: 1.5, rise: .2 });
-  FX.decals.add(G.B.heightAt, x, z, R * 1.1, .05, .2, .03, .75, d.poolT[lvl] + 1);
+  FX.decals.add(G.B.heightAt, x, z, R * 1.1, .05, .2, .03, .75, d.poolT[lvl] + 1); FX.blood.add(G.B.heightAt, x, z, R * .9, .03, .13, .02, .8);
   G.pools.push({ x, y, z, r: R, life: d.poolT[lvl], max: d.poolT[lvl], tick: 0, dps: d.acid[lvl], slow: d.slow[lvl], tower: g.tower });
   for (const m of G.mons) {
     if (m.dead || m.hp <= 0 || m.fly || !m.vis) continue;
@@ -717,7 +717,7 @@ function acidSplash(g) {
 function explodeAt(x, y, z, dmg, splash, tower) {
   const sc = splash / 1.7;
   fxExplosion(x, y, z, sc);
-  FX.decals.add(G.B.heightAt, x, z, splash * 1.2, .016, .013, .011, .85, 45);
+  FX.decals.add(G.B.heightAt, x, z, splash * 1.2, .016, .013, .011, .85, 45); FX.blood.add(G.B.heightAt, x, z, splash * .9, .025, .02, .018, .75);
   sfx('explode', x, z, 1, clamp(sc - .6, 0, 1));
   for (const m of G.mons) {
     if (m.dead || m.hp <= 0 || m.fly || !m.vis) continue;
