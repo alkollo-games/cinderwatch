@@ -271,7 +271,12 @@ function updateUnits(dt) {
       m.burnT -= dt; m.burnAcc += dt;
       if (m.burnAcc >= .5 || m.burnT <= 0) { const k = m.burnAcc; m.burnAcc = 0; hitMonster(m, m.burnD * k, 'fire', 0, 0, m.burnBy); if (m.dead) continue; }
       if (m.hp <= 0 || m.burnT <= 0) { m.burnT = 0; m.burnD = 0; }
-      else if (m.vis && rnd() < dt * 16) fxPart(m.x + rr(-.6, .6) * m.rad, m.y + m.hitH * rr(.6, 1.4) + .1, m.z + rr(-.6, .6) * m.rad, rr(-.2, .2), rr(.8, 1.6), rr(-.2, .2), rr(.3, .6), rr(.08, .14), 3, 1.3, .3, { drag: .5, rise: .8, wob: 1 });
+      else if (m.vis) {
+        // flames sized to the monster, spread over its body, so a giant visibly burns too
+        const r = m.rad, top = m.def.top || 1, nf = 1 + Math.round(r * 3), fade = Math.min(1, m.burnT * 2);
+        for (let i = 0; i < nf; i++) { const a = m.lseed * 3 + i * 2.4, q = r * .55; FX.add.push(m.x + Math.cos(a) * q, m.y + top * (.25 + .5 * ((i * .618) % 1)), m.z + Math.sin(a) * q, .2 + r * .5, .3 + r * .8, 0, 1, 3.3, 3.3, 3.3, .85 * fade, 1, m.lseed + i * 3.7, 0, 0); }
+        if (rnd() < dt * (10 + 40 * r)) fxPart(m.x + rr(-.8, .8) * r, m.y + top * rr(.2, 1), m.z + rr(-.8, .8) * r, rr(-.2, .2), rr(.8, 1.6), rr(-.2, .2), rr(.3, .6), rr(.08, .14) * (1 + r), 3, 1.3, .3, { drag: .5, rise: .8, wob: 1 });
+      }
     }
     if (m.acidT > 0) {
       m.acidT -= dt; m.acidAcc += dt;

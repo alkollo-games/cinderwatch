@@ -112,11 +112,11 @@ function aiThink(dt) {
   for (const kind of TOWER_KINDS) {
     const def = TOWER[kind];
     let need = ideal[kind] * (N + 1.6) - cnt[kind] + .35;
-    if (kind === 'archer') need += air * .2 + (N === 0 ? 1 : 0); if (kind === 'spire') need += air * .12 + armor * .1; if (kind === 'bombard') need += armor * .08 + swarm * .06 + (N >= 2 && cnt.bombard === 0 ? .5 : 0); if (kind === 'guard') need += swarm * .04 + (N >= 1 && cnt.guard === 0 ? .9 : 0); if (kind === 'flamer') need += swarm * .07; if (kind === 'mace') need += armor * .08; if (kind === 'acid') need += armor * .05 + swarm * .03;
-    if ((kind === 'flamer' || kind === 'mace' || kind === 'acid') && N >= 4 && cnt[kind] === 0) need += .4;
+    if (kind === 'archer') need += air * .2 + (N === 0 ? 1 : 0); if (kind === 'spire') need += air * .12 + armor * .1; if (kind === 'bombard') need += armor * .08 + swarm * .06 + (N >= 2 && cnt.bombard === 0 ? .5 : 0); if (kind === 'guard') need += swarm * .04 + (N >= 1 && cnt.guard === 0 ? .9 : 0); if (kind === 'flamer') need += swarm * .07; if (kind === 'mace') need += armor * .08 + (N >= 4 && cnt.mace === 0 ? 1.0 : 0); if (kind === 'acid') need += armor * .05 + swarm * .03;
+    if ((kind === 'flamer' || kind === 'acid') && N >= 5 && cnt[kind] === 0) need += .4;
     if (need <= 0) continue;
     for (const pad of empty) {
-      const cov = padCoverage(pad, def.range[0]) / (def.range[0] * 2);
+      const reach = def.range[0] + (kind === 'mace' ? 1 : 0), cov = padCoverage(pad, reach) / (reach * 2); // the mace smashes past its range edge
       let sc = need * (.55 + cov * .5);
       const rel = pad.s / B.L;
       if (N < 2) sc *= 1 - Math.abs(rel - .42) * .9;

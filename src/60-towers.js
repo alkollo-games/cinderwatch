@@ -9,12 +9,12 @@ const TOWER = {
   spire: { name: 'Storm spire', short: 'Spire', icon: 'spire', cost: [110, 120, 180], range: [5.5, 6.0, 6.5], dmg: [17, 25, 35], jumps: [3, 4, 6], rate: [2.3, 2.1, 1.9], slow: [.36, .42, .48], slowT: [1.3, 1.5, 1.7], air: true, ground: true, light: [16, 20, 26], desc: ['Chain lightning that slows.', 'Can hit flyers.'] },
   guard: { name: 'Guard post', short: 'Guards', icon: 'guard', cost: [80, 90, 150], range: [3.4, 3.7, 4.0], n: [2, 3, 3], hp: [62, 90, 135], dmg: [7, 10, 15], rate: [7, 6, 5], air: false, ground: true, light: [55, 70, 90], desc: ['Footmen who block', 'and duel on the road.'] },
   flamer: { name: 'Flame tower', short: 'Flamer', icon: 'flamer', cost: [100, 115, 175], range: [3.7, 4.0, 4.4], dmg: [16, 24, 34], cone: [.5, .55, .62], burn: [6, 9, 13], burnT: [2.5, 3, 3.5], burst: [1.6, 1.8, 2.1], rate: [.9, .8, .7], air: false, ground: true, light: [60, 75, 95], desc: ['Short-range fire that burns.', 'Ground targets only.'] },
-  mace: { name: 'Mace tower', short: 'Mace', icon: 'mace', cost: [120, 125, 185], range: [2.6, 3.7, 4], dmg: [91, 125, 180], splash: [1.1, 1.25, 1.4], rate: [2.6, 2.4, 2.2], stun: [.5, .6, .7], air: false, ground: true, light: [55, 70, 90], desc: ['A spiked mace that smashes', 'and stuns. No flyers.'] },
+  mace: { name: 'Mace tower', short: 'Mace', icon: 'mace', cost: [120, 125, 185], range: [3.4, 3.7, 4], dmg: [91, 125, 180], splash: [1.1, 1.25, 1.4], rate: [2.6, 2.4, 2.2], stun: [.5, .6, .7], air: false, ground: true, light: [55, 70, 90], desc: ['A spiked mace that smashes', 'and stuns. No flyers.'] },
   acid: { name: 'Acid tower', short: 'Acid', icon: 'acid', cost: [95, 110, 165], range: [4.8, 7.6, 8.2], dmg: [4, 6, 8], acid: [4, 6, 8.5], acidT: [4.4, 4.5, 5], slow: [.26, .2, .25], pool: [1.05, 1.15, 1.3], poolT: [3, 3.5, 4], rate: [1.6, 1.5, 1.4], air: false, ground: true, light: [45, 55, 70], desc: ['Long-range acid that sticks,', 'eats and slows. No flyers.'] },
 };
 const TOWER_KINDS = ['archer', 'bombard', 'spire', 'guard', 'flamer', 'mace', 'acid'];
 // Look of the flame jet; dmg above is per second while a burst lasts. Tuned live with #tune=1.
-const FLAME_FX = { rate: 230, speed: 8.5, size: 2.15, grow: 3.2, spread: .7, drop: .95, smoke: 40, glow: 1.6, light: 5.6, r: 4.1, g: 1.05, b: .3, vol: .7 };
+const FLAME_FX = { rate: 230, speed: 8.5, size: 2.15, grow: 3.2, spread: .7, drop: .95, smoke: 40, glow: 1.6, light: 5.6, r: 4.1, g: 1.05, b: .3, vol: .49 };
 
 function blueprint(kind, lvl) {
   const pieces = [], mounts = {};
