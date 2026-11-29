@@ -48,7 +48,7 @@ function endWave() {
   const l = G.waveLeaks;
   if (l === 0) G.press *= 1.17; else if (l >= 6) G.press *= .8; else if (l >= 3) G.press *= .9;
   if (G.lives <= 6) G.press *= .9;
-  G.press = clamp(G.press, .6, 2.2);
+  G.press = clamp(G.press, .6, 3); // was 2.2: with seven towers a clean defence reached the cap by wave 8; AI runs leak as much at 3
   G.gold += 24 + 9 * G.k + 10 * G.level;
 }
 function updateWaves(dt) {
