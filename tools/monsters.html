@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cinderwatch monsters</title>
+<link rel="icon" href="data:,">
+<!-- Dev tool, not part of the game: a sheet of every monster, drawn by the real game in a hidden frame
+     (#lab=1&manual=1: no waves, the page steps the game itself). It needs the same origin, so serve the repo
+     (python3 -m http.server) and open /tools/monsters.html. A hash is passed to the game, e.g. #biome=frost for that land's tints. -->
+<style>
+:root { color-scheme: dark; }
+body { margin: 0; padding: 16px 20px 40px; background: #07080d; color: #d9d2c3; font: 13px/1.4 system-ui, sans-serif; }
+h1 { font-size: 18px; margin: 0 0 4px; color: #e8b04a; }
+h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: #8a8496; margin: 22px 0 10px; }
+#note { color: #8a8496; margin: 0; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+figure { margin: 0; background: #10121b; border: 1px solid #2a2a35; border-radius: 6px; overflow: hidden; }
+figure.boss { border-color: #6a4a1c; }
+img { display: block; width: 100%; aspect-ratio: 1; image-rendering: pixelated; background: #000; }
+figcaption { padding: 8px 10px 10px; }
+.name { font-weight: 600; color: #f0e6d2; } .key { color: #6f6a7a; font: 11px ui-monospace, monospace; margin-left: 4px; }
+.tip { color: #b8b0a0; margin: 2px 0 6px; min-height: 1.4em; }
+.stats { color: #8a8496; font-size: 11px; font-variant-numeric: tabular-nums; }
+#err { color: #ff7a6a; }
+#game { position: fixed; left: -10000px; top: 0; width: 480px; height: 480px; border: 0; }
+</style>
+</head>
+<body>
+<h1>Cinderwatch monsters</h1>
+<p id="note">Drawing…</p>
+<p id="err" role="alert"></p>
+<h2>Monsters</h2><div class="grid" id="mobs"></div>
+<h2>Bosses</h2><div class="grid" id="bosses"></div>
+<iframe id="game" title="Cinderwatch renderer" aria-hidden="true"></iframe>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), frame = $('game');
+frame.src = '../index.html#lab=1&manual=1&nodof=1&seed=4&biome=ashen' + (location.hash ? '&' + location.hash.slice(1) : '');
+frame.addEventListener('load', () => {
+  let tries = 0;
+  const wait = setInterval(() => {
+    let c;
+    try { c = frame.contentWindow.__cw; } catch (e) { clearInterval(wait); $('err').textContent = 'Cannot reach the game frame. Serve the repo (python3 -m http.server) and open /tools/monsters.html from it.'; return; }
+    if (c && c.G.B) { clearInterval(wait); sheet(c); }
+    else if (++tries > 150) { clearInterval(wait); $('err').textContent = 'The game did not start (no __cw after 15 s). Rebuild with python3 tools/build.py.'; }
+  }, 100);
+});
+
+function sheet(cw) {
+  const { G, CAM, MON, FX, R } = cw, B = G.B, dt = 1 / 30, T = frame.contentWindow.THREE, P = new T.Vector3();
+  const clear = () => { for (const m of G.mons) cw.removeMonster(m); cw.tick(dt); };
+  // No battlefield behind them: hide the board, send its fires away, and light the models with a key light of our own.
+  B.group.visible = false; for (const f of B.flames) f.y = -500; for (const p of B.pads) p.y -= 500;
+  const key = new T.DirectionalLight(0xfff0dc, 2.6); R.scene.add(key, key.target);
+  // The spot: a stretch of road near the beacon (for light) that runs toward the camera, so walkers show three quarters.
+  const fx = Math.sin(CAM.yaw + .6), fz = Math.cos(CAM.yaw + .6);
+  let at = 0, best = -1e9;
+  for (let i = Math.floor(B.n * .35); i < B.n - 12; i++) {
+    const v = B.tx[i] * fx + B.tz[i] * fz - .03 * Math.hypot(B.px[i] - B.beacon.x, B.pz[i] - B.beacon.z);
+    if (v > best) { best = v; at = i; }
+  }
+  const s = at / (B.n - 1) * B.L, se = Math.sin(CAM.elev), ce = Math.cos(CAM.elev);
+  for (const type in MON) {
+    const def = MON[type];
+    clear();
+    const m = cw.spawnMonster(type, { s, lat: 0 });
+    if (m.fly) { m.x = B.px[at]; m.z = B.pz[at]; m.y = B.py[at] + m.alt; m.s = s; m.side = 0; }
+    for (let k = 0; k < 24; k++) cw.tick(dt);
+    // Fit the model: its height on screen plus its depth, then aim the camera so its middle sits in the centre.
+    const h = def.top * m.scale / def.scale, r = Math.max(m.rad, .25) * m.scale / def.scale * 1.6;
+    const size = Math.max(h * ce + 2 * r * se, 2 * r) * 1.3;
+    const py = m.y + (m.fly ? 0 : h * .45), t = (py - CAM.y) / se, sy = Math.sin(CAM.yaw), cy = Math.cos(CAM.yaw);
+    const lock = cw.lock = [m.x - t * ce * sy, m.z - t * ce * cy, CAM.base / size];
+    key.target.position.set(m.x, m.y, m.z); key.position.set(m.x + 8 * Math.sin(CAM.yaw - .9), m.y + 9, m.z + 8 * Math.cos(CAM.yaw - .9));
+    FX.shake = 0; cw.tick(dt);
+    // The game leaves room for its HUD at the top: measure where the middle landed and slide the view onto it.
+    P.set(m.x, py, m.z).project(R.cam);
+    const right = P.x * size * R.dw / R.dh / 2, up = P.y * size / 2 / se;
+    lock[0] += right * cy - up * sy; lock[1] += -right * sy - up * cy;
+    FX.shake = 0; cw.tick(dt, true);
+    card(type, def, R.canvas.toDataURL('image/png'));
+  }
+  clear(); cw.lock = null; R.scene.remove(key, key.target); B.group.visible = true; for (const p of B.pads) p.y += 500;
+  $('note').textContent = Object.keys(MON).length + ' kinds, drawn by the game in ' + B.bio.name + ' (road seed ' + (G.boardSeed - 1) + '). Each one is zoomed to fit its card, so sizes are not to scale.';
+}
+function card(type, d, src) {
+  const f = document.createElement('figure'), img = new Image(), cap = document.createElement('figcaption');
+  if (d.boss) f.className = 'boss';
+  img.src = src; img.alt = d.name;
+  const traits = [d.fly && 'flies', d.armor && 'armor ' + Math.round(d.armor * 100) + '%', d.fireRes && 'fire resist ' + Math.round(d.fireRes * 100) + '%', d.slowRes && 'slow resist ' + Math.round(d.slowRes * 100) + '%', d.split && 'splits into ' + d.split[1] + ' ' + d.split[0], d.summon && 'summons ' + d.summon.type].filter(Boolean);
+  cap.innerHTML = '<div><span class="name"></span><span class="key"></span></div><div class="tip"></div><div class="stats"></div>';
+  cap.querySelector('.name').textContent = d.name; cap.querySelector('.key').textContent = type;
+  cap.querySelector('.tip').textContent = d.tip || '';
+  cap.querySelector('.stats').textContent = ['HP ' + d.hp, 'speed ' + d.spd, 'bounty ' + d.bounty, 'lives ' + d.lives].concat(traits).join(' · ');
+  f.append(img, cap); $(d.boss ? 'bosses' : 'mobs').appendChild(f);
+}
+</script>
+</body>
+</html>

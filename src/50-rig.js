@@ -82,6 +82,103 @@ function humanKit(style, cap) {
     k.lArm = new PartBatch(S => { S.box(.085, .24, .085, 0, -.12, 0, lea, {}); S.box(.09, .08, .09, 0, -.27, 0, COL.skin, {}); }, limb, { rad: .07, shadow: false });
     k.uLeg = new PartBatch(S => { S.box(.115, .28, .115, 0, -.14, 0, mulC(COL.clothD, 1.5), { l: L_CLOTH }); }, limb, { rad: .08, shadow: false });
     k.lLeg = new PartBatch(S => { S.box(.1, .28, .1, 0, -.14, 0, mulC(lea, .7), {}); S.box(.11, .06, .2, 0, -.29, .045, mulC(lea, .6), {}); }, limb, { rad: .08, shadow: false });
+  } else if (style === 'knight') {
+    // The knight: a young swordswoman with a braid, a slate-blue tunic split over brown trousers with cream hems, a checkered scarf
+    // wound at the neck and draped down the chest (its loose ends are KIT.item.scarf), a leather belt and pouch, and pale leather guards.
+    const blue = C(0x4b5a7c), cream = C(0xcbb89c), guard = C(0xa3958b), guardD = C(0x7f736b), pants = C(0x4a362e), lea = C(0x5c3d2e), leaD = C(0x3b291f);
+    const skin = C(0xe2bc9c), hair = C(0x8e7458), hairD = C(0x66503c), wool = C(0xe0dae4), check = C(0x4a4456), lilac = C(0xa898b4), o = () => ({ l: L_CLOTH });
+    // A tunic flap hung from the belt (top edge at z0), flared by angle a toward d (1 front, -1 back), with a cream hem and a cream edge on side `edge`.
+    const flap = (S, x, w, z0, a, d, len, edge) => {
+      const ca = Math.cos(a), sa = Math.sin(a), r = [-d * a, 0, 0], at = (u, n) => [.02 - u * ca + n * sa, z0 + d * (u * sa + n * ca)];
+      let p = at(len / 2, 0); S.box(w, len, .02, x, p[0], p[1], blue, { l: L_CLOTH, r });
+      p = at(len - .018, .004); S.box(w + .004, .036, .024, x, p[0], p[1], cream, { l: L_CLOTH, r });
+      if (edge) { p = at(len / 2, .004); S.box(.03, len, .024, x + edge * (w / 2 - .015), p[0], p[1], cream, { l: L_CLOTH, r }); }
+    };
+    k.pelvis = new PartBatch(S => {
+      S.box(.28, .13, .2, 0, .03, 0, blue, o()); S.box(.3, .05, .215, 0, .075, 0, leaD, {});
+      S.box(.07, .06, .02, 0, .075, .11, C(0xbab6ae), { l: L_METAL, rough: .4, jit: 0 }); S.box(.034, .026, .022, 0, .075, .112, leaD, { jit: 0 });
+      S.box(.075, .085, .05, -.12, .02, .13, lea, {}); S.box(.08, .035, .055, -.12, .05, .132, leaD, {}); S.box(.014, .014, .01, -.12, .04, .162, COL.brass, { l: L_METAL, jit: 0 });
+      for (const s of [-1, 1]) {
+        flap(S, s * .08, .14, .1, .25, 1, .28, -s);
+        const len = .27, sa = Math.sin(.22), ca = Math.cos(.22), r = [0, 0, s * .22];
+        S.box(.02, len, .19, s * (.15 + len / 2 * sa), .02 - len / 2 * ca, 0, blue, { l: L_CLOTH, r });
+        S.box(.024, .036, .194, s * (.152 + (len - .018) * sa), .02 - (len - .018) * ca, 0, cream, { l: L_CLOTH, r });
+      }
+      flap(S, 0, .3, -.1, .2, -1, .3, 0);
+    }, cap, { rad: .14 });
+    k.torso = new PartBatch(S => {
+      S.box(.29, .3, .19, 0, .15, 0, blue, o()); S.ico(.2, 0, .3, 0, blue, { sc: [.8, .78, .6], d: 1, l: L_CLOTH });
+      S.box(.035, .46, .02, -.03, .2, .112, lea, { r: [.08, 0, -.55] });
+      S.box(.1, .07, .1, 0, .45, 0, skin, {});
+      S.cyl(.145, .1, 0, .44, 0, wool, { n: 12, l: L_CLOTH }); S.cyl(.152, .03, 0, .395, 0, lilac, { n: 12, l: L_CLOTH });
+      for (let j = 0; j < 2; j++) for (let i = j; i < 12; i += 2) { const a = i / 12 * TAU; S.box(.032, .03, .01, Math.sin(a) * .149, .425 + j * .035, Math.cos(a) * .149, check, { l: L_CLOTH, r: [0, a, 0], jit: 0 }); }
+      // the drape: stepped rows narrowing down the left of the chest, dotted in a checker
+      for (let j = 0; j < 5; j++) {
+        const w = .15 - j * .022, x = .045 + j * .016, y = .37 - j * .062, z = .128 - j * .007;
+        S.box(w, .066, .022, x, y, z, j & 1 ? mulC(wool, .9) : wool, { l: L_CLOTH, r: [.1, 0, 0] });
+        for (let u = -w / 2 + .02 + (j & 1) * .022; u < w / 2 - .01; u += .044) S.box(.024, .024, .01, x + u, y, z + .013, check, { l: L_CLOTH, jit: 0 });
+      }
+      S.ico(.06, -.1, .42, .09, lilac, { sc: [1.2, .9, 1], d: 1, l: L_CLOTH });
+    }, cap, { rad: .18 });
+    k.head = new PartBatch(S => {
+      S.ico(.135, 0, .14, .015, skin, { sc: [.95, 1.06, 1], d: 1 }); S.box(.025, .04, .03, 0, .12, .155, mulC(skin, .9), { jit: 0 });
+      for (const s of [-1, 1]) {
+        S.box(.034, .026, .02, s * .05, .155, .14, COL.black, { jit: 0 }); S.box(.05, .013, .02, s * .05, .183, .14, hairD, { jit: 0, r: [0, 0, s * .3] });
+        S.ico(.06, s * .118, .17, -.02, hair, { sc: [.55, 1.3, 1.25], d: 1, l: L_CLOTH });
+      }
+      S.box(.04, .01, .015, 0, .078, .147, C(0x8c4c46), { jit: 0 });
+      S.ico(.15, 0, .2, -.03, hair, { sc: [1.02, .85, 1.04], d: 1, l: L_CLOTH });
+      // the braid, from behind the right ear down over the right shoulder
+      for (let i = 0; i < 4; i++) S.ico(.042 - i * .003, -.11 - i * .025, .07 - i * .05, -.06 + i * .03, i & 1 ? hairD : hair, { sc: [1, 1.25, 1], d: 1, l: L_CLOTH });
+      S.box(.035, .02, .035, -.2, -.12, .06, lea, {});
+    }, cap, { rad: .16 });
+    k.uArm = new PartBatch(S => {
+      S.ico(.085, 0, -.05, 0, blue, { sc: [1.05, 1.1, 1.05], d: 1, l: L_CLOTH }); S.box(.075, .16, .075, 0, -.16, 0, blue, o());
+      for (let i = 0; i < 2; i++) S.cyl(.058 - i * .004, .05, 0, -.14 - i * .055, 0, i ? guardD : guard, { n: 7 });
+      S.sph(.05, 0, -.26, 0, guard, { w: 6, h: 4, smooth: false });
+    }, limb, { rad: .08, shadow: false });
+    k.lArm = new PartBatch(S => {
+      S.cyl(.055, .08, 0, -.05, 0, guard, { n: 7 }); S.cyl(.05, .08, 0, -.13, 0, guardD, { n: 7 });
+      S.box(.07, .07, .07, 0, -.215, 0, lea, {}); S.box(.075, .06, .085, 0, -.27, .005, lea, {}); S.box(.07, .03, .075, 0, -.31, .01, skin, {});
+    }, limb, { rad: .07, shadow: false });
+    k.uLeg = new PartBatch(S => { S.ico(.085, 0, -.13, 0, pants, { sc: [1.05, 1.75, 1.1], d: 1, l: L_CLOTH }); S.sph(.058, 0, -.28, .035, guard, { sc: [1.05, 1, .85], w: 6, h: 4, smooth: false }); }, limb, { rad: .08, shadow: false });
+    k.lLeg = new PartBatch(S => {
+      S.box(.1, .075, .1, 0, -.045, .005, guard, {}); S.box(.095, .07, .1, 0, -.115, .005, guardD, {}); S.box(.085, .07, .085, 0, -.17, 0, pants, o());
+      S.cyl(.066, .04, 0, -.2, 0, guard, { n: 7 }); S.box(.1, .07, .11, 0, -.24, .01, lea, {}); S.box(.11, .05, .21, 0, -.285, .045, lea, {}); S.box(.115, .02, .215, 0, -.31, .045, leaD, {});
+    }, limb, { rad: .08, shadow: false });
+  } else if (style === 'brawler') {
+    // The brawler: a heavy-set woman with long blue hair, an open tropical shirt over a tee, patterned trousers and grey boots.
+    const skin = C(0xe3b08e), skinD = mulC(skin, .82), hair = C(0x2f6fc4), hairD = C(0x1f4f9a), teal = C(0x37b3b8), orange = C(0xee8a3a), cream = C(0xf0d9a0);
+    const tee = C(0x9a2f8f), pants = C(0x2c58b0), pantsL = C(0xd5e0f2), boot = C(0x8d8b85), ink = C(0x33384a), o = () => ({ l: L_CLOTH });
+    // Flat patches laid on an ellipsoid (centre c, radii r) for the prints; patches facing the front (cos > front) are left out.
+    const spots = (S, n, c, r, col, sz, seed, front = 2) => { const g = makeRng(seed); for (let i = 0; i < n; i++) { const a = g() * TAU, v = (g() * 2 - 1) * .75, cp = Math.sqrt(1 - v * v); if (Math.cos(a) > front) continue; S.box(sz * (.7 + g() * .6), sz * (.6 + g() * .5), .015, c[0] + r[0] * 1.04 * Math.sin(a) * cp, c[1] + r[1] * 1.04 * v, c[2] + r[2] * 1.04 * Math.cos(a) * cp, col, { l: L_CLOTH, r: [0, a, g() * 3], jit: 0 }); } };
+    k.pelvis = new PartBatch(S => { S.ico(.21, 0, .02, 0, pants, { sc: [1.45, .8, 1.2], d: 1, l: L_CLOTH }); spots(S, 12, [0, .02, 0], [.305, .168, .252], pantsL, .06, 11); }, cap, { rad: .2 });
+    k.torso = new PartBatch(S => {
+      S.ico(.3, 0, .19, -.03, teal, { sc: [1.12, .95, 1], d: 1, l: L_CLOTH }); S.ico(.26, 0, .18, .1, tee, { sc: [.8, 1, .8], d: 1, l: L_CLOTH });
+      spots(S, 22, [0, .19, -.03], [.336, .285, .3], orange, .075, 21, .5); spots(S, 8, [0, .19, -.03], [.336, .285, .3], cream, .06, 22, .5);
+      S.box(.14, .08, .12, 0, .44, 0, skin, {});
+    }, cap, { rad: .3 });
+    k.head = new PartBatch(S => {
+      S.box(.14, .06, .12, 0, .02, 0, skin, {}); S.ico(.17, 0, .15, .02, skin, { sc: [1, 1.08, .95], d: 1 }); S.ico(.09, 0, .05, .08, skin, { sc: [1.3, .6, .9], d: 1 });
+      for (const s of [-1, 1]) {
+        S.ico(.065, s * .085, .1, .11, skin, { sc: [1, .9, .8], d: 1 }); S.box(.045, .022, .02, s * .06, .17, .175, COL.black, { jit: 0 }); S.box(.055, .012, .02, s * .06, .2, .17, hairD, { jit: 0 });
+        // long locks: over the shoulders in front, and down the back
+        S.ico(.07, s * .19, .0, .02, hair, { sc: [.9, 2.8, .9], r: [0, 0, s * .12], d: 1, l: L_CLOTH }); S.ico(.07, s * .17, -.02, -.07, hairD, { sc: [.9, 3, .9], r: [0, 0, s * .1], d: 1, l: L_CLOTH });
+      }
+      for (let i = -2; i <= 2; i++) S.ico(.075, i * .07, -.06, -.13, i & 1 ? hairD : hair, { sc: [1, 3.2, .8], r: [.15, 0, i * .05], d: 1, l: L_CLOTH });
+      S.box(.025, .035, .03, 0, .125, .185, skinD, { jit: 0 }); S.box(.055, .035, .02, 0, .08, .165, C(0x6a1d24), { jit: 0 });
+      S.ico(.185, 0, .21, -.03, hair, { sc: [1.08, .92, 1.05], d: 1, l: L_CLOTH }); S.ico(.13, 0, .26, .135, hair, { sc: [1, .35, .27], d: 1, l: L_CLOTH });
+    }, cap, { rad: .18 });
+    k.uArm = new PartBatch(S => { S.ico(.11, 0, -.05, 0, teal, { d: 1, l: L_CLOTH }); S.box(.06, .05, .015, 0, -.04, .108, orange, { jit: 0 }); S.ico(.085, 0, -.16, 0, skin, { sc: [1, 1.25, 1], d: 1 }); }, limb, { rad: .09, shadow: false });
+    k.lArm = new PartBatch(S => {
+      S.ico(.07, 0, -.1, 0, skin, { sc: [1, 1.55, 1], d: 1 }); for (let i = 0; i < 3; i++) S.box(.03, .035, .012, 0, -.06 - i * .045, .066, ink, { jit: 0, r: [0, 0, i * .7] });
+      S.ico(.055, 0, -.24, 0, skin, { sc: [.9, 1.1, .8], d: 1 }); S.box(.02, .012, .02, .03, -.255, .03, COL.gold, { l: L_METAL, jit: 0 });
+    }, limb, { rad: .07, shadow: false });
+    k.uLeg = new PartBatch(S => { S.ico(.12, 0, -.13, 0, pants, { sc: [1, 1.25, 1.05], d: 1, l: L_CLOTH }); spots(S, 8, [0, -.13, 0], [.12, .15, .126], pantsL, .05, 31); }, limb, { rad: .1, shadow: false });
+    k.lLeg = new PartBatch(S => {
+      S.box(.19, .2, .2, 0, -.1, 0, pants, o()); spots(S, 7, [0, -.1, 0], [.1, .1, .1], pantsL, .05, 41);
+      S.box(.17, .04, .19, 0, -.2, 0, boot, {}); S.box(.16, .1, .25, 0, -.255, .035, boot, {}); S.box(.17, .03, .26, 0, -.295, .035, mulC(boot, .5), {});
+    }, limb, { rad: .1, shadow: false });
   } else {
     const sk = COL.ogre, sdk = COL.ogreD, o = () => ({ jit: .06, d: 1 });
     k.pelvis = new PartBatch(S => { S.ico(.2, 0, 0, 0, sdk, { sc: [1.15, .6, .95], d: 1 }); clothPanel(S, { x0: -.15, x1: .15, yTop: .02, len: .3, z: .17, col: COL.leather, rng: makeRng(3), sway: 0, nx: 3, ny: 4 }); clothPanel(S, { x0: -.14, x1: .14, yTop: .02, len: .24, z: -.17, col: mulC(COL.leather, .7), rng: makeRng(4), sway: 0, nx: 3, ny: 3 }); S.box(.44, .05, .36, 0, .03, 0, mulC(COL.leather, .6), {}); }, cap, { rad: .2 });
@@ -106,6 +203,8 @@ function humanKit(style, cap) {
 function initKits() {
   const iron = COL.iron, rust = mixC(COL.ironL, C(0x7a4a2a), .45);
   KIT.skel = humanKit('skel', 96);
+  KIT.brawler = humanKit('brawler', 96);
+  KIT.knight = humanKit('knight', 40);
   KIT.foot = humanKit('foot', 40);
   KIT.giant = humanKit('giant', 2);
   KIT.ogre = humanKit('ogre', 30);
@@ -113,6 +212,11 @@ function initKits() {
   const E = KIT.item = {};
   E.sword = new PartBatch(S => { S.box(.035, .13, .035, 0, 0, 0, COL.woodD, {}); S.box(.17, .03, .05, 0, .075, 0, iron, { l: L_METAL }); S.box(.055, .5, .018, 0, .34, 0, rust, { l: L_METAL, rough: .5 }); S.cone(.03, .08, 0, .63, 0, rust, { n: 4, l: L_METAL, rough: .5, rz: .012 }); }, 100, { rad: .05, shadow: false });
   E.blade = new PartBatch(S => { S.box(.04, .13, .04, 0, 0, 0, COL.leather, {}); S.box(.2, .035, .055, 0, .075, 0, COL.brass, { l: L_METAL, rough: .4 }); S.box(.06, .52, .02, 0, .35, 0, mulC(COL.steel, 1.15), { l: L_METAL, rough: .3 }); S.cone(.032, .09, 0, .655, 0, mulC(COL.steel, 1.15), { n: 4, l: L_METAL, rough: .3 }); }, 40, { rad: .05, shadow: false });
+  E.scarf = new PartBatch(S => {
+    const wool = C(0xe0dae4), check = C(0x4a4456), lilac = C(0xa898b4);
+    S.box(.09, .26, .025, 0, -.13, 0, wool, { l: L_CLOTH }); for (let j = 0; j < 5; j++) for (const z of [-.014, .014]) S.box(.024, .024, .008, j & 1 ? .022 : -.022, -.03 - j * .048, z, check, { l: L_CLOTH, jit: 0 });
+    S.box(.085, .24, .025, 0, -.36, -.05, lilac, { l: L_CLOTH, r: [.35, 0, 0] }); for (let i = -1; i <= 1; i++) S.box(.02, .05, .02, i * .03, -.5, -.1, check, { l: L_CLOTH, jit: 0 });
+  }, 80, { rad: .06, shadow: false });
   E.torch = new PartBatch(S => { S.box(.04, .42, .04, 0, .1, 0, COL.woodD, { l: L_WOOD }); S.cyl(.06, .1, 0, .34, 0, mulC(COL.black, 3), { n: 6 }); S.cyl(.05, .03, 0, .4, 0, COL.ember, { n: 6, emis: .5, jit: 0 }); }, 80, { rad: .05, shadow: false });
   E.shieldR = new PartBatch(S => { S.cyl(.27, .05, 0, 0, 0, COL.woodD, { n: 8, r: [HPI, 0, 0], l: L_WOOD }); S.add(gTorus(8, .13, 4), { s: .25, p: [0, 0, .01], c: iron, l: L_METAL }); S.sph(.075, 0, 0, .04, COL.ironL, { l: L_METAL, w: 6, h: 4, smooth: false }); for (let a = 0; a < 4; a++) S.box(.03, .42, .012, 0, 0, .03, iron, { l: L_METAL, r: [0, 0, a * PI / 4] }); }, 60, { rad: .2, shadow: false });
   E.shieldH = new PartBatch(S => { const sc = mulC(COL.clothB, 1.6); S.box(.36, .3, .045, 0, .08, 0, sc, { l: L_WOOD, jit: 0 }); S.box(.26, .12, .045, 0, -.12, 0, sc, { l: L_WOOD, jit: 0 }); S.box(.14, .1, .045, 0, -.22, 0, sc, { l: L_WOOD, jit: 0 }); S.box(.07, .5, .05, 0, -.02, .004, mulC(COL.gold, .8), { l: L_METAL, rough: .45, jit: 0 }); S.box(.36, .06, .05, 0, .1, .004, mulC(COL.gold, .8), { l: L_METAL, rough: .45, jit: 0 }); }, 40, { rad: .2, shadow: false });
@@ -163,6 +267,8 @@ function initKits() {
 const SPEC = {
   skel: { hip: .6, pelvisH: .12, torsoH: .46, shX: .21, shY: .42, uArm: .27, lArm: .29, hipX: .085, uLeg: .29, lLeg: .3, stride: .62, lean: .12, stoop: .1, eyeX: .058, eyeY: .185, eyeZ: .15, top: 1.42 },
   foot: { hip: .59, pelvisH: .1, torsoH: .46, shX: .23, shY: .4, uArm: .27, lArm: .27, hipX: .09, uLeg: .29, lLeg: .29, stride: .55, lean: .06, stoop: 0, eyeX: 0, eyeY: 0, eyeZ: 0, top: 1.4 },
+  knight: { hip: .62, pelvisH: .12, torsoH: .47, shX: .25, shY: .42, uArm: .27, lArm: .28, hipX: .1, uLeg: .3, lLeg: .31, stride: .6, lean: .08, stoop: 0, eyeX: 0, eyeY: 0, eyeZ: 0, top: 1.55 },
+  brawler: { hip: .57, pelvisH: .13, torsoH: .43, shX: .29, shY: .37, uArm: .24, lArm: .25, hipX: .12, uLeg: .26, lLeg: .27, stride: .42, lean: .04, stoop: .02, eyeX: 0, eyeY: 0, eyeZ: 0, top: 1.44 },
   ogre: { hip: .43, pelvisH: .08, torsoH: .5, shX: .3, shY: .43, uArm: .25, lArm: .3, hipX: .12, uLeg: .21, lLeg: .21, stride: .5, lean: .1, stoop: .14, eyeX: .055, eyeY: .125, eyeZ: .15, top: 1.2 },
 };
 const RIGOUT = { headM: _M[3], handR: new THREE.Vector3(), handL: new THREE.Vector3(), tip: new THREE.Vector3(), torch: new THREE.Vector3() };
@@ -191,7 +297,7 @@ function rigHuman(kit, sp, e) {
   }
   const bob = -sp.uLeg * (1 - Math.cos(sw)) - dip + (e.heavy ? Math.abs(Math.sin(ph)) * .035 * mv : Math.abs(Math.sin(ph)) * .02 * mv);
   const M0 = xf(_M[0], null, e.x, e.y, e.z, 0, e.yaw, 0, s, s, s);
-  const M1 = xf(_M[1], M0, 0, sp.hip + sp.uLeg * 0 + bob, lunge - fz * .06, lean * .4 - fz * .18, twist * .5, (e.shamble ? Math.sin(ph) * .05 * mv : 0));
+  const M1 = xf(_M[1], M0, 0, sp.hip + sp.uLeg * 0 + bob, lunge - fz * .06, lean * .4 - fz * .18, twist * .5, (e.shamble || e.waddle ? Math.sin(ph) * .05 * mv : 0));
   kit.pelvis.put(M1, fl, tint);
   const M2 = xf(_M[2], M1, 0, sp.pelvisH, 0, lean * .6 - fz * .4, twist, 0);
   kit.torso.put(M2, fl, tint);
@@ -207,6 +313,7 @@ function rigHuman(kit, sp, e) {
   if (e.shield) { const M9 = xf(_M[9], M5, .04, -sp.lArm * .6, .06, -psiL + .05, .25, 0); e.shield.put(M9, fl, e.shieldTint || null); }
   if (e.torch) { const M9 = xf(_M[9], M5, 0, -sp.lArm, 0, .25 - psiL, 0, 0); I.torch.put(M9, 0, null); RIGOUT.torch.set(0, .46, 0).applyMatrix4(M9); }
   if (e.bow) { const M9 = xf(_M[9], M5, 0, -sp.lArm, 0, HPI + .0, 0, 0); I.bow.put(M9, fl, null); }
+  if (e.scarf) for (const s of [-1, 1]) I.scarf.put(xf(_M[14], M2, s * .05, sp.torsoH - .03, -.13, .3 + .45 * mv + .12 * Math.sin(ph * 2 + s), s * .1, s * .08), fl, null);
   if (e.helm) I.helm.put(M3, fl, null);
   if (e.plate) I.plate.put(M2, fl, null);
   if (e.hood) I.hood.put(M3, fl, null); if (e.robe) I.robe.put(M2, fl, null); if (e.drum) I.drum.put(M2, fl, null); if (e.standard) I.standard.put(M2, 0, null);

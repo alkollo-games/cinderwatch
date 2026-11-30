@@ -11,7 +11,7 @@ A handful of firelit towers hold the great beacon of a ruined keep against endle
 ## What is in it
 
 - **Seven towers, three levels each**, raised piece by piece inside scaffolding: archer tower, bombard, storm spire, guard post, flame tower, mace tower and acid tower. The flame tower is a dragon keep whose head breathes a short cone of fire that sets ground monsters alight; golems, the Magma Colossus and everything in Emberscar resist it. The mace tower swings a spiked mace on a jointed arm down on the road, crushing, knocking back and stunning what it hits. The acid tower lobs glowing green acid a long way from a glass bubble on its back: it does little harm at once, but it sticks, eating and slowing what it coats, and leaves puddles that coat whatever walks through.
-- **Twenty kinds of monster**, each with its own model and trick. Skeletons, giant rats, slimes that split, shield-bearing knights and bats are joined by:
+- **Twenty kinds of monster**, each with its own model and trick. Brawlers, giant rats, slimes that split, sword-wielding knights in checkered scarves and bats are joined by:
   - ghouls that run faster as they are hurt, dire wolves, and cave spiders and scarabs that slip past the guards
   - sappers whose powder keg blows up friend and foe, and wraiths that arrows and swords pass through while they fade
   - war drummers that speed up everything near them, and necromancers that raise more skeletons
@@ -109,7 +109,7 @@ This joins `src/*.js` into `index.html` and inlines three.js from `vendor/` and 
 | `src/80-audio.js` | Synthesized sound |
 | `src/90-main.js` | Camera and main loop |
 | `sounds/` | The three recorded sounds: the flame tower's roar, the mace tower's strike and the acid tower's bubbling |
-| `tools/` | Build script, test tools and `admin.html` |
+| `tools/` | Build script, test tools, `admin.html` and `monsters.html` |
 
 ## Development tools
 
@@ -133,6 +133,8 @@ node tools/record.js capture 4 5130-5490,9870-10230 out.mp4
 `record.js` steps the game at a fixed 1/60 s, so a seed always replays the same way. `scan` logs what happens when, `stills` saves frames, and `capture` writes a video of the given frame ranges with the game's own audio.
 
 `tools/admin.html` is a test bench and tuning page, kept out of the game itself. Serve the repo (`python3 -m http.server`) and open `/tools/admin.html`. The game runs in a frame in bench mode (`#lab=1`: no waves, no AI, no lives lost, free gold): a tower stands on a pad of your choice and groups of the creeps you tick walk past it. Sliders for every tower, the flame jet and fire resistances apply live, the results list kills, creeps that got past and time to kill per creep, and damage per second per tower, and the export gives the changed values to paste into `src/`.
+
+`tools/monsters.html` is a sheet of every monster and boss, served the same way: the game draws each one in a hidden frame, with its name, tip and main stats. A hash goes to the game, so `/tools/monsters.html#biome=frost` shows that land's tints.
 
 URL flags, for example `index.html#seed=4&fps=1`:
 
