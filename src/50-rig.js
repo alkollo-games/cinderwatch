@@ -286,7 +286,15 @@ function updateDebris(dt, groundAt, onCoin) {
     if (d.coin && d.max - d.life > d.coin) { onCoin(d); swapRemove(DEB, i); continue; }
     let sc = 1; if (!d.coin && d.life < .5) sc = Math.max(.01, d.life / .5);
     _dm.compose(d.p, d.q, _ds.copy(d.s).multiplyScalar(sc));
+    if (d.on) { d.on.mesh.updateMatrix(); _dm.premultiply(d.on.mesh.matrix); }
     d.batch.put(_dm, d.flash, d.tint);
   }
 }
 function clearDebris() { DEB.length = 0; }
+// When the battlefield crumbles, lying parts ride the board piece under them: d.p becomes local to it (pieces are at rest, unrotated, here).
+function pinDebris(pieceAt) {
+  for (const d of DEB) {
+    if (d.coin || d.goo) continue; const p = pieceAt(d.p.x, d.p.z); if (!p) continue;
+    d.on = p; d.p.sub(p.mesh.position); d.rest = true; d.hold = 0;
+  }
+}
